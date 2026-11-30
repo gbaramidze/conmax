@@ -210,7 +210,17 @@ async function mcp(req: Request): Promise<Response> {
       return result(msg.id, {
         protocolVersion: VERSIONS.includes(params.protocolVersion as string) ? params.protocolVersion : VERSIONS[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'conmax', title: 'CONMAX', version: '0.1.0' },
+        // Логотип по спецификации MCP 2025-11-25: PNG с того же адреса, что и сервер. Claude его пока, по отзывам, не показывает
+        serverInfo: {
+          name: 'conmax',
+          title: 'CONMAX',
+          version: '0.1.0',
+          websiteUrl: BASE,
+          icons: [
+            { src: `${BASE}/icon-192.png`, mimeType: 'image/png', sizes: ['192x192'] },
+            { src: `${BASE}/icon-512.png`, mimeType: 'image/png', sizes: ['512x512'] },
+          ],
+        },
         instructions: INSTRUCTIONS,
       })
     case 'ping':
