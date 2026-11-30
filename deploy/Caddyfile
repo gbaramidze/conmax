@@ -24,6 +24,22 @@ conmax.ge {
 		reverse_proxy 127.0.0.1:8000
 	}
 
+	# ИИ-помощник (MCP): отвечает Edge-функция `mcp`, а не сайт (то же делает vite.config.ts).
+	# Сама страница согласия /oauth/consent — обычная страница сайта.
+	@mcp path /mcp /mcp/ /mcp/token /mcp/revoke
+	handle @mcp {
+		rewrite * /functions/v1{uri}
+		reverse_proxy 127.0.0.1:8000
+	}
+	# Описание входа для помощника. Неизвестные адреса функция отвергает (404), иначе сайт вернул бы вместо них index.html.
+	@mcp_meta path /.well-known/oauth-* /.well-known/openid-configuration
+	handle @mcp_meta {
+		rewrite * /functions/v1/mcp{uri}
+		reverse_proxy 127.0.0.1:8000
+	}
+	# Страницу согласия нельзя показать внутри чужого сайта (подмена щелчка по «Разрешить»)
+	header /oauth/* Content-Security-Policy "frame-ancestors 'none'"
+
 	# Само приложение (SPA): неизвестные пути отдают index.html
 	handle {
 		root * /var/www/conmax/current

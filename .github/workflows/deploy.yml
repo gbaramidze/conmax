@@ -53,7 +53,8 @@ jobs:
           rsync -az --delete -e "$R" apps/web/dist/        "$T/incoming/web/"
           rsync -az --delete -e "$R" supabase/migrations/  "$T/incoming/migrations/"
           rsync -az --delete -e "$R" --exclude='.env*' supabase/functions/ "$T/incoming/functions/"
-          rsync -az -e "$R" deploy/*.sh deploy/docker-compose.buildos.yml "$T/"
+          # Caddyfile только кладём рядом: применяет его человек на сервере — update-caddy.sh
+          rsync -az -e "$R" deploy/*.sh deploy/docker-compose.buildos.yml deploy/Caddyfile "$T/"
 
       - name: Выкатка (миграции, функции, сайт)
         env:

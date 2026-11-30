@@ -100,6 +100,7 @@ bash /opt/buildos-deploy/push-keys.sh && bash /opt/buildos-deploy/post-install.s
 - **Восстановление БД**: `docker exec -i supabase-db pg_restore -h localhost -U supabase_admin -d postgres --clean --if-exists < db-ДАТА.dump`
 - **Обновление Supabase**: сначала бэкап, затем по инструкции из официального README (`sh update.sh`, `sh run.sh pull && sh run.sh recreate`).
 - **Секреты функций**: правка `.env.functions`, затем `docker compose up -d --force-recreate functions`.
+- **Caddyfile**: правка `deploy/Caddyfile`, push в main, дождаться Deploy, затем на сервере `bash /opt/buildos-deploy/update-caddy.sh` (покажет отличия, проверит файл, спросит подтверждение, сохранит копию прежнего).
 
 ## Что проверить в первую очередь
 
