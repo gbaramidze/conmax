@@ -1,7 +1,7 @@
 -- Требует сид-данных. ИИ-помощник (MCP): согласие, второй фактор, ключи, права, бюджет с прогнозом, запрет записи.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(32);
 
 create function pg_temp.act_as(p_email text, p_aal text default 'aal1') returns void language plpgsql as $$
 declare u record;
@@ -77,6 +77,13 @@ select pg_temp.back();
 select public.mcp_exchange(:'code3', 'conmax-claude-code', :'cb', :'verifier', :'res') ->> 'access_token' as key2 \gset
 select ok(public.mcp_check(:'key2', :'res'), 'с кодом второго фактора подключение действует');
 
+-- Модули: тест задаёт их сам — в чистой базе (CI) у ZK7 включён только reporting, в рабочей набор другой
+update public.projects set modules = array['reporting'] where id = :'zk7';
+select pg_temp.act_as('pm1@demo.test', 'aal2');
+select throws_ok($$select private.mcp_tool('find_budget_items', '{"project":"ZK7"}')$$, '42501', 'permission denied', 'модуль выключен — бюджет закрыт даже с правом');
+select pg_temp.back();
+update public.projects set modules = array['schedule', 'budget', 'documents', 'reporting'] where id = :'zk7';
+
 -- Бюджет: раздел включает вложенные статьи, закрытые месяцы не считаются, ближайший месяц — не раньше текущего
 insert into public.cbs_items (tenant_id, project_id, code, name) values (:'tenant', :'zk7', 'T124', 'Раздел T124') returning id as sec \gset
 insert into public.cbs_items (tenant_id, project_id, parent_id, code, name) values (:'tenant', :'zk7', :'sec', 'T124.1', 'Двери T124') returning id as leaf \gset
@@ -113,8 +120,10 @@ select pg_temp.back();
 select pg_temp.act_as('pm1@demo.test', 'aal1');
 select throws_ok(format('select * from private.mcp_rooms(%L, null)', :'zk7'), '42501', null, 'без кода второго фактора номера закрыты');
 select pg_temp.back();
+insert into public.cbs_items (tenant_id, project_id, code, name)
+select tenant_id, id, 'T124X', 'Чужая статья T124' from public.projects where code = 'BC2' returning id as alien \gset
 select pg_temp.act_as('pm1@demo.test', 'aal2');
-select is((select count(*)::int from private.mcp_budget_subtree((select id from public.projects where code = 'RTG1'), :'leaf')), 0, 'статья из другого проекта не подставляется');
+select is((select count(*)::int from private.mcp_budget_subtree(:'zk7', :'alien')), 0, 'статья из другого проекта не подставляется');
 select pg_temp.back();
 
 -- Журнал
