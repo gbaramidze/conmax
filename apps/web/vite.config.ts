@@ -32,6 +32,17 @@ export default defineConfig({
         ws: true,
         rewrite: (p) => p.replace(/^\/supabase/, ''),
       },
+      // ИИ-помощник (MCP): функция `mcp` отвечает с корня сайта; на сервере то же должен делать Caddy
+      '^/mcp(/token|/revoke)?/?(\\?.*)?$': {
+        target: 'http://127.0.0.1:54321',
+        changeOrigin: true,
+        rewrite: (p) => `/functions/v1${p}`,
+      },
+      '^/\\.well-known/oauth-': {
+        target: 'http://127.0.0.1:54321',
+        changeOrigin: true,
+        rewrite: (p) => `/functions/v1/mcp${p}`,
+      },
     },
   },
 })

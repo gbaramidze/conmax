@@ -12,11 +12,13 @@ import { Label } from '@/components/ui/label'
 import { clearAuthLinkError, getAuthLinkError, supabase } from '@/lib/supabase'
 import { useAuth } from '@/features/auth/auth-provider'
 import { MfaChallenge } from '@/features/auth/two-factor'
+import { CONSENT_PATH, hasAssistantRequest } from '@/features/assistant/request'
 import { tr } from '@/lib/tr'
 
 export const Route = createFileRoute('/login')({
   beforeLoad: ({ context }) => {
-    if (context.auth.status === 'ready') throw redirect({ to: '/' })
+    // пришли от ИИ-помощника — после входа возвращаем к его запросу
+    if (context.auth.status === 'ready') throw redirect({ to: hasAssistantRequest() ? CONSENT_PATH : '/' })
     if (context.auth.status === 'no_tenant') throw redirect({ to: '/onboarding' })
   },
   component: LoginPage,
@@ -48,7 +50,7 @@ function LoginPage() {
   const navigate = useNavigate()
   // после ввода кода AuthProvider получает повышенный уровень входа: пускаем в приложение
   useEffect(() => {
-    if (auth.status === 'ready') void navigate({ to: '/' })
+    if (auth.status === 'ready') void navigate({ to: hasAssistantRequest() ? CONSENT_PATH : '/' })
   }, [auth.status, navigate])
 
   async function onSubmit(values: Values) {

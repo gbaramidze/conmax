@@ -26,6 +26,7 @@ import { Route as AppRolesRouteImport } from './routes/_app/roles'
 import { Route as AppSignaturesRouteImport } from './routes/_app/signatures'
 import { Route as AppTodayRouteImport } from './routes/_app/today'
 import { Route as AppVerifyRouteImport } from './routes/_app/verify'
+import { Route as OauthConsentRouteImport } from './routes/oauth.consent'
 import { Route as AppOrganizationsIdRouteImport } from './routes/_app/organizations.$id'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects/index'
 import { Route as AppProjectsCodeRouteImport } from './routes/_app/projects/$code'
@@ -159,6 +160,11 @@ const AppVerifyRoute = AppVerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
   getParentRoute: () => AppRoute,
+} as any)
+const OauthConsentRoute = OauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AppOrganizationsIdRoute = AppOrganizationsIdRouteImport.update({
   id: '/organizations/$id',
@@ -436,6 +442,7 @@ export interface FileRoutesByFullPath {
   '/signatures': typeof AppSignaturesRoute
   '/today': typeof AppTodayRoute
   '/verify': typeof AppVerifyRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/organizations/$id': typeof AppOrganizationsIdRoute
   '/projects/$code': typeof AppProjectsCodeRouteWithChildren
   '/projects/new': typeof AppProjectsNewRoute
@@ -502,6 +509,7 @@ export interface FileRoutesByTo {
   '/signatures': typeof AppSignaturesRoute
   '/today': typeof AppTodayRoute
   '/verify': typeof AppVerifyRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/': typeof AppIndexRoute
   '/organizations/$id': typeof AppOrganizationsIdRoute
   '/projects/new': typeof AppProjectsNewRoute
@@ -569,6 +577,7 @@ export interface FileRoutesById {
   '/_app/signatures': typeof AppSignaturesRoute
   '/_app/today': typeof AppTodayRoute
   '/_app/verify': typeof AppVerifyRoute
+  '/oauth/consent': typeof OauthConsentRoute
   '/_app/': typeof AppIndexRoute
   '/_app/organizations/$id': typeof AppOrganizationsIdRoute
   '/_app/projects/$code': typeof AppProjectsCodeRouteWithChildren
@@ -639,6 +648,7 @@ export interface FileRouteTypes {
     | '/signatures'
     | '/today'
     | '/verify'
+    | '/oauth/consent'
     | '/organizations/$id'
     | '/projects/$code'
     | '/projects/new'
@@ -705,6 +715,7 @@ export interface FileRouteTypes {
     | '/signatures'
     | '/today'
     | '/verify'
+    | '/oauth/consent'
     | '/'
     | '/organizations/$id'
     | '/projects/new'
@@ -771,6 +782,7 @@ export interface FileRouteTypes {
     | '/_app/signatures'
     | '/_app/today'
     | '/_app/verify'
+    | '/oauth/consent'
     | '/_app/'
     | '/_app/organizations/$id'
     | '/_app/projects/$code'
@@ -829,6 +841,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SetPasswordRoute: typeof SetPasswordRoute
+  OauthConsentRoute: typeof OauthConsentRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -951,6 +964,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/verify'
       preLoaderRoute: typeof AppVerifyRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/oauth/consent': {
+      id: '/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/organizations/$id': {
       id: '/_app/organizations/$id'
@@ -1474,6 +1494,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SetPasswordRoute: SetPasswordRoute,
+  OauthConsentRoute: OauthConsentRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

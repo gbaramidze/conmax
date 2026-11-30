@@ -412,6 +412,10 @@ verify_jwt = false
 [functions.mail]
 verify_jwt = false
 
+# ИИ-помощник (MCP): свои ключи проверяет сама функция, это не JWT Supabase
+[functions.mcp]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

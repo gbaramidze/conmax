@@ -2960,6 +2960,118 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"mcp_clients": {
+                  Row: {
+                    "enabled": boolean,"id": string,"loopback": boolean,"name": string,"redirect_uris": (string)[]
+                  }
+                  Insert: {
+                    "enabled"?: boolean,"id": string,"loopback"?: boolean,"name": string,"redirect_uris"?: (string)[]
+                  }
+                  Update: {
+                    "enabled"?: boolean,"id"?: string,"loopback"?: boolean,"name"?: string,"redirect_uris"?: (string)[]
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"mcp_codes": {
+                  Row: {
+                    "aal": string,"challenge": string,"client_id": string,"code_hash": string,"connection_id": string | null,"expires_at": string,"redirect_uri": string,"resource": string,"tenant_id": string,"user_id": string
+                  }
+                  Insert: {
+                    "aal": string,"challenge": string,"client_id": string,"code_hash": string,"connection_id"?: string | null,"expires_at": string,"redirect_uri": string,"resource": string,"tenant_id": string,"user_id": string
+                  }
+                  Update: {
+                    "aal"?: string,"challenge"?: string,"client_id"?: string,"code_hash"?: string,"connection_id"?: string | null,"expires_at"?: string,"redirect_uri"?: string,"resource"?: string,"tenant_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mcp_codes_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "mcp_clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_codes_connection_id_fkey"
+      columns: ["connection_id"]
+isOneToOne: false
+      referencedRelation: "mcp_connections"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_codes_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_codes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mcp_connections": {
+                  Row: {
+                    "aal": string,"access_expires_at": string | null,"access_hash": string | null,"client_id": string,"created_at": string,"id": string,"last_used_at": string | null,"refresh_expires_at": string | null,"refresh_hash": string | null,"refresh_used": (string)[],"resource": string,"revoked_at": string | null,"tenant_id": string,"user_id": string
+                  }
+                  Insert: {
+                    "aal": string,"access_expires_at"?: string | null,"access_hash"?: string | null,"client_id": string,"created_at"?: string,"id"?: string,"last_used_at"?: string | null,"refresh_expires_at"?: string | null,"refresh_hash"?: string | null,"refresh_used"?: (string)[],"resource": string,"revoked_at"?: string | null,"tenant_id": string,"user_id": string
+                  }
+                  Update: {
+                    "aal"?: string,"access_expires_at"?: string | null,"access_hash"?: string | null,"client_id"?: string,"created_at"?: string,"id"?: string,"last_used_at"?: string | null,"refresh_expires_at"?: string | null,"refresh_hash"?: string | null,"refresh_used"?: (string)[],"resource"?: string,"revoked_at"?: string | null,"tenant_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mcp_connections_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "mcp_clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_connections_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_connections_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mcp_log": {
+                  Row: {
+                    "args": NonNullable<Json>,"connection_id": string,"created_at": string,"finished_at": string | null,"id": string,"status": string,"tenant_id": string,"tool": string,"user_id": string
+                  }
+                  Insert: {
+                    "args"?: NonNullable<Json>,"connection_id": string,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"status"?: string,"tenant_id": string,"tool": string,"user_id": string
+                  }
+                  Update: {
+                    "args"?: NonNullable<Json>,"connection_id"?: string,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"status"?: string,"tenant_id"?: string,"tool"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mcp_log_connection_id_fkey"
+      columns: ["connection_id"]
+isOneToOne: false
+      referencedRelation: "mcp_connections"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_log_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"meeting_agenda_items": {
                   Row: {
                     "created_at": string,"duration_min": number | null,"id": string,"meeting_id": string,"notes": string | null,"presenter_id": string | null,"project_id": string,"sort": number,"task_id": string | null,"tenant_id": string,"title": string
@@ -6947,6 +7059,39 @@ isOneToOne: false
                            },
 "material_request_transition":
 { Args: { "p_note"?: string,"p_request": string,"p_to": string }; Returns: undefined
+                           },
+"mcp_auth_info":
+{ Args: { "p_client": string,"p_redirect": string }; Returns: Json
+                           },
+"mcp_authorize":
+{ Args: { "p_challenge": string,"p_client": string,"p_redirect": string,"p_resource": string }; Returns: string
+                           },
+"mcp_begin":
+{ Args: { "p_access": string,"p_args": Json,"p_resource": string,"p_tool": string }; Returns: Json
+                           },
+"mcp_check":
+{ Args: { "p_access": string,"p_resource": string }; Returns: boolean
+                           },
+"mcp_claims":
+{ Args: { "p_access": string,"p_resource": string }; Returns: Json
+                           },
+"mcp_disconnect":
+{ Args: { "p_connection": string }; Returns: undefined
+                           },
+"mcp_exchange":
+{ Args: { "p_client": string,"p_code": string,"p_redirect": string,"p_resource": string,"p_verifier": string }; Returns: Json
+                           },
+"mcp_finish":
+{ Args: { "p_log": string,"p_status": string }; Returns: undefined
+                           },
+"mcp_refresh":
+{ Args: { "p_client": string,"p_refresh": string,"p_resource": string }; Returns: Json
+                           },
+"mcp_revoke_key":
+{ Args: { "p_client": string,"p_key": string }; Returns: undefined
+                           },
+"mcp_run":
+{ Args: { "p_access": string,"p_args": Json,"p_resource": string,"p_tool": string }; Returns: Json
                            },
 "meeting_summary_accept":
 { Args: { "p_key": string,"p_summary": string }; Returns: undefined

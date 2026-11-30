@@ -29,6 +29,7 @@ import {
 } from '@/features/profile/api'
 import { UserAvatar } from '@/features/profile/avatar'
 import { OutlookConnection } from '@/features/mail/connect-card'
+import { AssistantConnection } from '@/features/assistant/connection-card'
 import { AppBadgeSection } from '@/features/notifications/app-badge'
 import { pendingForMeQuery } from '@/features/signatures/api'
 
@@ -477,6 +478,7 @@ function ConnectionsSection() {
     <section className={cardClass} aria-labelledby="connections-title">
       <h2 id="connections-title" className="text-base font-semibold">{tr('Подключения')}</h2>
       <OutlookConnection />
+      <AssistantConnection />
     </section>
   )
 }
