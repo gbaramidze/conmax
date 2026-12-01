@@ -329,7 +329,7 @@ export function DocumentDetails({ code, id, q }: { code: string; id: string; q?:
           {d.requires_ack && canEdit && current && <AckProgress versionId={current.id} />}
 
           <Suspense fallback={<p className="text-sm text-muted-foreground">{tr('Загружаем обсуждение…')}</p>}>
-            <ActivityFeed entity={{ type: 'document', id: d.id }} projectId={p.id} title={tr('Обсуждение и история')} placeholder={tr('Вопрос по документу или замечание. @ — упомянуть коллегу')} />
+            <ActivityFeed camera={false} entity={{ type: 'document', id: d.id }} projectId={p.id} title={tr('Обсуждение и история')} placeholder={tr('Вопрос по документу или замечание. @ — упомянуть коллегу')} />
           </Suspense>
         </div>
 

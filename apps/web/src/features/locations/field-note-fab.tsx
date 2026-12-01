@@ -37,7 +37,7 @@ function Action({ icon, title, hint, onClick, to }: { icon: ReactNode; title: st
 
 /**
  * Кнопка камеры на телефоне: открывает быстрое меню — заметка с фото к месту, новая инспекция, продолжить свой черновик инспекции.
- * Доступна с любого экрана проекта (кроме чек-листа обхода и самого отчёта: у них своя камера).
+ * Доступна с любого экрана проекта, кроме чек-листа обхода и самого отчёта (у них своя камера) и документов (там она закрывала бы файл).
  */
 export function FieldNoteFab({ projectId }: { projectId: string }) {
   const { data: permissions } = useSuspenseQuery(myPermissionsQuery(projectId))
@@ -54,6 +54,7 @@ export function FieldNoteFab({ projectId }: { projectId: string }) {
 
   // На чек-листе обхода у каждой позиции своя камера, а в отчёте об инспекции свои кнопки «Снять»: кнопка закрывала бы действия
   if ((!canNote && !canInspect) || /\/walk\/[^/]+/.test(pathname) || /\/inspection\/[^/]+/.test(pathname)) return null
+  if (/^\/projects\/[^/]+\/(documents|plan)(\/|$)/.test(pathname)) return null
 
   // На экране задач уже есть «+»: камера встаёт над ним
   const onTasks = /\/tasks(\/|$)/.test(pathname)

@@ -18,6 +18,8 @@ const WORKERS = {
 }
 /** Шрифты по порядку: чего нет в первом (грузинский), берётся из второго. */
 const FONTS = ['liberationsans', 'notosansgeorgian']
+/** Кнопки просмотрщика, которых нет ни на компьютере, ни на телефоне. */
+const HIDDEN_TOOLS = ['open', 'export', 'annotation', 'locale', 'settings']
 /** Большой чертёж читается дольше обычных 30 секунд. */
 const PARSE_TIMEOUT_MS = 180_000
 /** Больше — только по кнопке: чтение файла на 58 МБ заняло 3,5 ГБ памяти, вкладка может зависнуть. */
@@ -101,7 +103,8 @@ async function openDrawing(host: HTMLElement, storageKey: string, name: string, 
     builtinOpenFileDialog: false,
     disableExport: true,
     // Пометки просмотрщика нигде не сохраняются, поэтому их нет: замечания остаются на PDF-печати
-    simpleUi: { toolbar: { excludeItems: ['open', 'export', 'annotation', 'locale', 'settings'] } },
+    // Общий список на телефон не действует: у его панели свои настройки
+    simpleUi: { toolbar: { excludeItems: HIDDEN_TOOLS }, layouts: { phone: { toolbar: { excludeItems: HIDDEN_TOOLS } } } },
   })
   if (!manager) throw new Error('no_manager')
   FontManager.instance.setDefaultFonts(FONTS)
@@ -173,9 +176,10 @@ function CadCanvas({ storageKey, name }: { storageKey: string; name: string }) {
     <div className="flex size-full min-h-72 flex-col">
       <p className="flex items-center gap-2 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
         <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
-        {tr('Пробный просмотр: вид может отличаться от AutoCAD, часть объектов может не показаться. Для работ сверяйтесь с PDF или исходным файлом.')}
+        <span className="max-md:hidden">{tr('Пробный просмотр: вид может отличаться от AutoCAD, часть объектов может не показаться. Для работ сверяйтесь с PDF или исходным файлом.')}</span>
+        <span className="md:hidden">{tr('Вид неточный: сверяйтесь с PDF или исходным файлом.')}</span>
       </p>
-      <div className="relative min-h-0 flex-1 overflow-hidden" data-cad-state={state}>
+      <div className="relative isolate min-h-0 flex-1 overflow-hidden" data-cad-state={state}>
         <div ref={host} className="absolute inset-0" />
         {(state === 'loading' || state === 'failed') && (
           <div role="status" className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground ${state === 'failed' ? 'bg-card' : 'pointer-events-none'}`}>

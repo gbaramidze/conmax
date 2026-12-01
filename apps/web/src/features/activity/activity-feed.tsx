@@ -65,11 +65,14 @@ export function ActivityFeed({
   projectId,
   title = tr('Обсуждение и история'),
   placeholder = tr('Напишите комментарий. @ — упомянуть коллегу'),
+  camera = true,
 }: {
   entity: EntityRef
   projectId: string
   title?: string
   placeholder?: string
+  /** Кнопка «Снять» под полем комментария. */
+  camera?: boolean
 }) {
   useFeedRealtime(projectId)
   const [filter, setFilter] = useState<Filter>('all')
@@ -79,7 +82,7 @@ export function ActivityFeed({
       <h2 id={`activity-title-${entity.type}`} className="text-lg font-semibold">
         {title}
       </h2>
-      <Composer entity={entity} projectId={projectId} placeholder={placeholder} />
+      <Composer entity={entity} projectId={projectId} placeholder={placeholder} camera={camera} />
       <div role="group" aria-label={tr('Что показывать')} className="flex gap-1">
         {FILTERS.map((f) => (
           <Button
@@ -98,7 +101,7 @@ export function ActivityFeed({
   )
 }
 
-function Composer({ entity, projectId, placeholder }: { entity: EntityRef; projectId: string; placeholder: string }) {
+function Composer({ entity, projectId, placeholder, camera }: { entity: EntityRef; projectId: string; placeholder: string; camera: boolean }) {
   const { tenantId } = useAuth()
   const queryClient = useQueryClient()
   const { data: permissions } = useSuspenseQuery(myPermissionsQuery(projectId))
@@ -174,10 +177,14 @@ function Composer({ entity, projectId, placeholder }: { entity: EntityRef; proje
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
-          {/* capture: на телефоне сразу открывается камера */}
-          <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => addFiles(e.target.files, cameraInput)} />
-          <Button type="button" variant="ghost" size="sm" onClick={() => cameraInput.current?.click()}>
-            <Camera />{tr('Снять')}</Button>
+          {camera && (
+            <>
+              {/* capture: на телефоне сразу открывается камера */}
+              <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => addFiles(e.target.files, cameraInput)} />
+              <Button type="button" variant="ghost" size="sm" onClick={() => cameraInput.current?.click()}>
+                <Camera />{tr('Снять')}</Button>
+            </>
+          )}
           <Button type="button" variant="ghost" size="sm" onClick={() => fileInput.current?.click()}>
             <Paperclip />{tr('Файл')}</Button>
           {canInternal && canExternal && (

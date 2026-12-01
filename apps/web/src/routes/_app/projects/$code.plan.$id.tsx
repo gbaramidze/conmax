@@ -12,6 +12,7 @@ import { openFile } from '@/features/activity/api'
 import { documentQuery, documentsQuery, linksQuery, versionsQuery } from '@/features/documents/api'
 import { DocumentDetails } from '@/features/documents/details'
 import { FileKindBadge } from '@/features/documents/file-kind'
+import { FULL_SHELL, isPhone, useDocFullscreen } from '@/features/documents/use-doc-fullscreen'
 import { activityLoader } from '@/features/activity/loader'
 import { OFFICE_LABELS, OFFICE_MAX_BYTES, officeKind, type OfficeKind } from '@/features/documents/office'
 import { useOfficeEditAccess } from '@/features/documents/edit/access'
@@ -40,7 +41,7 @@ import { CATEGORY_STYLES, DEFAULT_TASK_SEARCH, PRIORITY_LABELS } from '@/feature
 const OfficeEditor = lazy(() => import('@/features/documents/edit/office-edit').then((m) => ({ default: m.OfficeEditor })))
 
 // Паттерн «Split Pane»: слева документ с булавками, справа список замечаний на нём. Открывает любой PDF и картинку:
-// план, чертёж, спецификацию, договор; конкретную версию — по ?version=, сразу на весь экран — по ?full=1
+// план, чертёж, спецификацию, договор; конкретную версию — по ?version=, сразу на весь экран — по ?full=1 (на телефоне — всегда)
 export const Route = createFileRoute('/_app/projects/$code/plan/$id')({
   validateSearch: z.object({
     page: z.number().int().min(1).optional().catch(undefined),
@@ -500,33 +501,14 @@ function PlanPage() {
   const canvas = useRef<PlanHandle>(null)
 
   // полноэкранный режим: тот же просмотрщик (зум и выбор сохраняются), поверх всей страницы
-  const openedFull = useRef(!!search.full)
-  const [full, setFull] = useState(!!search.full)
   const [mobileList, setMobileList] = useState(false)
-  const toggleFull = (on: boolean) => {
-    setFull(on)
+  const refit = () => {
     setMobileList(false)
     setTimeout(() => canvas.current?.fit(), 60)
   }
-  // открыто ссылкой сразу на весь экран — «Закрыть» возвращает туда, откуда пришли
-  const closeFull = () => {
-    if (!openedFull.current) return toggleFull(false)
-    if (window.history.length > 1) window.history.back()
-    else void navigate({ to: '/projects/$code/documents', params: { code }, search: {} })
-  }
-  useEffect(() => {
-    if (!full) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) closeFull()
-    }
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prev
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [full])
+  // DWG и Office показывают свой экран со своим полноэкранным режимом — этот тогда выключен
+  const ownScreen = !versionLoading && ((showDwg && !!dwgFile) || (!!office && !!officeFile))
+  const { full, setFull, close: closeFull } = useDocFullscreen({ code, startFull: !!search.full, active: !ownScreen, onExit: refit })
 
   const docPins = useMemo(() => allPins.filter((x) => x.document_id === id && (!askedVersion || x.version_id === askedVersion)), [allPins, id, askedVersion])
   const visible = useMemo(
@@ -619,8 +601,8 @@ function PlanPage() {
   }
 
   return (
-    <div className={full ? 'fixed inset-0 z-50 flex flex-col gap-2 bg-background p-2 sm:p-3' : 'flex flex-col gap-3'}>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={full ? FULL_SHELL : 'flex flex-col gap-3'}>
+      <div className={`flex flex-wrap items-center gap-2 ${full ? 'max-md:gap-1.5 max-md:border-b max-md:px-2 max-md:py-1.5' : ''}`}>
         {full ? (
           <Button variant="outline" size="sm" onClick={closeFull} aria-label={tr('Закрыть полноэкранный режим')} title={tr('Закрыть (Esc)')}>
             <X /> <span className="hidden sm:inline">{tr('Закрыть')}</span>
@@ -638,12 +620,12 @@ function PlanPage() {
           </Button>
 } />
         )}
-        <div className="min-w-36 flex-1">
-          <h1 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold leading-tight">
+        <div className={`flex-1 ${full ? 'min-w-0 md:min-w-36' : 'min-w-36'}`}>
+          <h1 className={`flex items-baseline gap-x-2 text-lg font-semibold leading-tight ${full ? 'max-md:text-base md:flex-wrap' : 'flex-wrap'}`}>
             <span className="truncate">{doc.title}</span>
             {viewedRevision && <span className="ident rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{viewedRevision}</span>}
           </h1>
-          <p className={`items-center gap-1.5 text-xs text-muted-foreground ${full ? 'hidden sm:flex' : 'flex'}`}>
+          <p className={`items-center gap-1.5 text-xs text-muted-foreground ${full ? 'hidden md:flex' : 'flex'}`}>
             <MapPin className="size-3" aria-hidden /> {placeLabel ?? tr('не привязан к месту')}
             <span aria-hidden>·</span>
             <FileKindBadge name={doc.file_name} mime={doc.file_mime} />
@@ -657,9 +639,10 @@ function PlanPage() {
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {/* на телефоне кнопки идут одной строкой, которую можно листать вбок: больше места остаётся документу */}
+        <div className={`flex items-center gap-2 ${full ? 'md:flex-wrap max-md:w-full max-md:gap-1.5 max-md:overflow-x-auto max-md:*:shrink-0' : 'flex-wrap'}`}>
           {dwgFile && source && (
-            <Button variant="outline" onClick={() => void navigate({ search: (prev) => ({ ...prev, dwg: true }) })} title={tr('Открыть сам чертёж DWG: слои, листы, измерения')}>
+            <Button variant="outline" onClick={() => void navigate({ search: (prev) => ({ ...prev, dwg: true }), replace: full })} title={tr('Открыть сам чертёж DWG: слои, листы, измерения')}>
               <Ruler /> <span className="hidden sm:inline">{tr('Открыть DWG')}</span>
             </Button>
           )}
@@ -749,7 +732,10 @@ function PlanPage() {
             </>
           ) : (
             source && (
-              <Button variant="outline" onClick={() => toggleFull(true)} title={tr('Открыть на весь экран')}>
+              <Button variant="outline" onClick={() => {
+                  setFull(true)
+                  refit()
+                }} title={tr('Открыть на весь экран')}>
                 <Maximize /> <span className="hidden sm:inline">{tr('На весь экран')}</span>
               </Button>
             )
@@ -773,7 +759,7 @@ function PlanPage() {
       )}
 
       <div className={`grid min-h-0 gap-3 ${listOpen ? 'lg:grid-cols-[minmax(0,1fr)_24rem]' : ''} ${full ? 'flex-1 grid-rows-[minmax(0,1fr)]' : ''}`}>
-        <div className={full ? 'h-full min-h-0' : 'h-[max(26rem,calc(100svh-10.5rem))] min-h-0'}>
+        <div className={full ? 'h-full min-h-0 max-md:*:rounded-none max-md:*:border-0' : 'h-[max(26rem,calc(100svh-10.5rem))] min-h-0'}>
           {versionLoading ? (
             <div className="grid h-full place-items-center rounded-lg border bg-card text-sm text-muted-foreground">{tr('Открываем документ…')}</div>
           ) : !source ? (
@@ -787,7 +773,13 @@ function PlanPage() {
                   <Button variant="outline" onClick={() => void downloadFile(doc.storage_key!, doc.file_name ?? null).catch(() => toast.error(tr('Не удалось скачать файл.')))}>
                     <Download />{tr('Скачать файл')}</Button>
                 )}
-                <Button variant="ghost" onClick={() => setPanelTab('doc')}>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setPanelTab('doc')
+                    setMobileList(true)
+                  }}
+                >
                   <Info />{tr('Сведения и версии')}</Button>
               </div>
             </div>
@@ -886,7 +878,7 @@ function PlanPage() {
           className={
             full
               ? `min-h-0 flex-col gap-2 lg:static lg:z-auto lg:h-full lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${
-                  mobileList ? 'fixed inset-x-2 bottom-2 z-[60] flex h-[48svh] rounded-xl border bg-background p-3 shadow-2xl' : 'hidden'
+                  mobileList ? 'fixed inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-[60] flex h-[48svh] rounded-xl border bg-background p-3 shadow-2xl' : 'hidden'
                 } ${listOpen ? 'lg:flex' : 'lg:hidden'}`
               : `min-h-0 flex-col gap-2 lg:h-[max(26rem,calc(100svh-10.5rem))] ${listOpen ? 'flex' : 'flex lg:hidden'}`
           }
@@ -1133,34 +1125,16 @@ function OfficeScreen({
   isOld: boolean
   q?: string
 }) {
-  const navigate = Route.useNavigate()
-  const openedFull = useRef(startFull)
-  const [full, setFull] = useState(startFull)
   const tooBig = file.size > OFFICE_MAX_BYTES
-  const [panel, setPanel] = useState(true)
+  // на телефоне сведения открываются кнопкой поверх документа, иначе они закрыли бы сам файл
+  const [panel, setPanel] = useState(() => !isPhone())
   const [editing, setEditing] = useState(false)
   const access = useOfficeEditAccess(projectId, id, file, isOld)
-  const close = () => {
-    if (!openedFull.current) return setFull(false)
-    if (window.history.length > 1) window.history.back()
-    else void navigate({ to: '/projects/$code/documents', params: { code }, search: {} })
-  }
-  useEffect(() => {
-    if (!full) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prev
-      window.removeEventListener('keydown', onKey)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [full])
+  const { full, setFull, close } = useDocFullscreen({ code, startFull })
 
   return (
-    <div className={full ? 'fixed inset-0 z-50 flex flex-col gap-2 bg-background p-2 sm:p-3' : 'flex flex-col gap-3'}>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={full ? FULL_SHELL : 'flex flex-col gap-3'}>
+      <div className={`flex flex-wrap items-center gap-2 ${full ? 'max-md:gap-1.5 max-md:border-b max-md:px-2 max-md:py-1.5' : ''}`}>
         {full ? (
           <Button variant="outline" size="sm" onClick={close} aria-label={tr('Закрыть полноэкранный режим')} title={tr('Закрыть (Esc)')}>
             <X /> <span className="hidden sm:inline">{tr('Закрыть')}</span>
@@ -1173,12 +1147,12 @@ function OfficeScreen({
           </Button>
 } />
         )}
-        <div className="min-w-36 flex-1">
-          <h1 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold leading-tight">
+        <div className={`flex-1 ${full ? 'min-w-0 md:min-w-36' : 'min-w-36'}`}>
+          <h1 className={`flex items-baseline gap-x-2 text-lg font-semibold leading-tight ${full ? 'max-md:text-base md:flex-wrap' : 'flex-wrap'}`}>
             <span className="truncate">{title}</span>
             {revision && <span className="ident rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{revision}</span>}
           </h1>
-          <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+          <p className={`items-center gap-1.5 truncate text-xs text-muted-foreground ${full ? 'hidden md:flex' : 'flex'}`}>
             <FileKindBadge name={file.name} mime={file.mime} /> {OFFICE_LABELS[kind]} · {file.name}
             {file.size > 0 && ` · ${formatBytes(file.size)}`}
           </p>
@@ -1208,7 +1182,7 @@ function OfficeScreen({
         </p>
       )}
       <div className={`grid min-h-0 gap-3 ${panel ? 'lg:grid-cols-[minmax(0,1fr)_24rem]' : ''} ${full ? 'flex-1 grid-rows-[minmax(0,1fr)]' : ''}`}>
-        <div className={`min-h-0 overflow-hidden rounded-lg border bg-card ${full ? 'h-full' : 'h-[max(26rem,calc(100svh-10.5rem))]'}`}>
+        <div className={`min-h-0 overflow-hidden rounded-lg border bg-card ${full ? 'h-full max-md:rounded-none max-md:border-0' : 'h-[max(26rem,calc(100svh-10.5rem))]'}`}>
           {editing ? (
             <Suspense fallback={<p className="grid h-full place-items-center text-sm text-muted-foreground">{tr('Открываем редактор…')}</p>}>
               <OfficeEditor projectId={projectId} documentId={id} baseVersionId={baseVersionId} file={file} kind={kind} onClose={() => setEditing(false)} />
@@ -1220,7 +1194,11 @@ function OfficeScreen({
           )}
         </div>
         {panel && (
-          <aside aria-label={tr('Сведения о документе')} className={`min-h-0 overflow-y-auto pr-0.5 ${full ? 'h-full' : 'lg:h-[max(26rem,calc(100svh-10.5rem))]'}`}>
+          <aside aria-label={tr('Сведения о документе')} className={`min-h-0 overflow-y-auto pr-0.5 ${
+              full
+                ? 'max-lg:fixed max-lg:inset-x-2 max-lg:bottom-[calc(0.5rem+env(safe-area-inset-bottom))] max-lg:z-[60] max-lg:h-[60svh] max-lg:rounded-xl max-lg:border max-lg:bg-background max-lg:p-3 max-lg:shadow-2xl lg:h-full'
+                : 'lg:h-[max(26rem,calc(100svh-10.5rem))]'
+            }`}>
             <Suspense fallback={<p className="text-sm text-muted-foreground">{tr('Загружаем сведения…')}</p>}>
               <DocumentDetails code={code} id={id} q={q} />
             </Suspense>
@@ -1254,30 +1232,13 @@ function DwgScreen({
   q?: string
 }) {
   const navigate = Route.useNavigate()
-  const openedFull = useRef(startFull)
-  const [full, setFull] = useState(startFull)
-  const [panel, setPanel] = useState(true)
-  const close = () => {
-    if (!openedFull.current) return setFull(false)
-    if (window.history.length > 1) window.history.back()
-    else void navigate({ to: '/projects/$code/documents', params: { code }, search: {} })
-  }
-  useEffect(() => {
-    if (!full) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prev
-      window.removeEventListener('keydown', onKey)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [full])
+  // на телефоне сведения открываются кнопкой поверх документа, иначе они закрыли бы сам файл
+  const [panel, setPanel] = useState(() => !isPhone())
+  const { full, setFull, close } = useDocFullscreen({ code, startFull })
 
   return (
-    <div className={full ? 'fixed inset-0 z-50 flex flex-col gap-2 bg-background p-2 sm:p-3' : 'flex flex-col gap-3'}>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={full ? FULL_SHELL : 'flex flex-col gap-3'}>
+      <div className={`flex flex-wrap items-center gap-2 ${full ? 'max-md:gap-1.5 max-md:border-b max-md:px-2 max-md:py-1.5' : ''}`}>
         {full ? (
           <Button variant="outline" size="sm" onClick={close} aria-label={tr('Закрыть полноэкранный режим')} title={tr('Закрыть (Esc)')}>
             <X /> <span className="hidden sm:inline">{tr('Закрыть')}</span>
@@ -1294,12 +1255,12 @@ function DwgScreen({
             }
           />
         )}
-        <div className="min-w-36 flex-1">
-          <h1 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold leading-tight">
+        <div className={`flex-1 ${full ? 'min-w-0 md:min-w-36' : 'min-w-36'}`}>
+          <h1 className={`flex items-baseline gap-x-2 text-lg font-semibold leading-tight ${full ? 'max-md:text-base md:flex-wrap' : 'flex-wrap'}`}>
             <span className="truncate">{title}</span>
             {revision && <span className="ident rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{revision}</span>}
           </h1>
-          <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+          <p className={`items-center gap-1.5 truncate text-xs text-muted-foreground ${full ? 'hidden md:flex' : 'flex'}`}>
             <FileKindBadge name={file.name} mime={file.mime} /> {DWG_VIA_AUTODESK ? tr('Чертёж DWG в просмотрщике Autodesk') : tr('Чертёж DWG')} · {file.name}
             {file.size > 0 && ` · ${formatBytes(file.size)}`}
           </p>
@@ -1309,7 +1270,7 @@ function DwgScreen({
             <Info />
           </Button>
           {hasPdf && (
-            <Button variant="outline" onClick={() => void navigate({ search: (prev) => ({ ...prev, dwg: undefined }) })} title={tr('Вернуться к PDF-печати с замечаниями, зонами и слоями')}>
+            <Button variant="outline" onClick={() => void navigate({ search: (prev) => ({ ...prev, dwg: undefined }), replace: full })} title={tr('Вернуться к PDF-печати с замечаниями, зонами и слоями')}>
               <FileImage /> <span className="hidden sm:inline">{tr('PDF-печать')}</span>
             </Button>
           )}
@@ -1332,11 +1293,15 @@ function DwgScreen({
         </p>
       )}
       <div className={`grid min-h-0 gap-3 ${panel ? 'lg:grid-cols-[minmax(0,1fr)_24rem]' : ''} ${full ? 'flex-1 grid-rows-[minmax(0,1fr)]' : ''}`}>
-        <div className={`min-h-0 overflow-hidden rounded-lg border bg-card ${full ? 'h-full' : 'h-[max(26rem,calc(100svh-10.5rem))]'}`}>
+        <div className={`min-h-0 overflow-hidden rounded-lg border bg-card ${full ? 'h-full max-md:rounded-none max-md:border-0' : 'h-[max(26rem,calc(100svh-10.5rem))]'}`}>
           <DwgViewer storageKey={file.key} name={file.name} size={file.size} />
         </div>
         {panel && (
-          <aside aria-label={tr('Сведения о документе')} className={`min-h-0 overflow-y-auto pr-0.5 ${full ? 'h-full' : 'lg:h-[max(26rem,calc(100svh-10.5rem))]'}`}>
+          <aside aria-label={tr('Сведения о документе')} className={`min-h-0 overflow-y-auto pr-0.5 ${
+              full
+                ? 'max-lg:fixed max-lg:inset-x-2 max-lg:bottom-[calc(0.5rem+env(safe-area-inset-bottom))] max-lg:z-[60] max-lg:h-[60svh] max-lg:rounded-xl max-lg:border max-lg:bg-background max-lg:p-3 max-lg:shadow-2xl lg:h-full'
+                : 'lg:h-[max(26rem,calc(100svh-10.5rem))]'
+            }`}>
             <Suspense fallback={<p className="text-sm text-muted-foreground">{tr('Загружаем сведения…')}</p>}>
               <DocumentDetails code={code} id={id} q={q} />
             </Suspense>

@@ -7355,5 +7355,6 @@
  "Всё равно открыть": "Open anyway",
  "Пробный просмотр: вид может отличаться от AutoCAD, часть объектов может не показаться. Для работ сверяйтесь с PDF или исходным файлом.": "Trial view: it may differ from AutoCAD, and some objects may not be shown. For work on site, check against the PDF or the original file.",
  "Этот чертёж не удалось открыть в браузере. Скачайте его и откройте в AutoCAD.": "This drawing could not be opened in the browser. Download it and open it in AutoCAD.",
- "Чертёж DWG": "DWG drawing"
+ "Чертёж DWG": "DWG drawing",
+ "Вид неточный: сверяйтесь с PDF или исходным файлом.": "View may be inaccurate: check the PDF or original file."
 }
