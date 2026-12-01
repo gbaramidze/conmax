@@ -15,7 +15,7 @@ import { FileKindBadge } from '@/features/documents/file-kind'
 import { activityLoader } from '@/features/activity/loader'
 import { OFFICE_LABELS, OFFICE_MAX_BYTES, officeKind, type OfficeKind } from '@/features/documents/office'
 import { useOfficeEditAccess } from '@/features/documents/edit/access'
-import { DWG_VIEWER_ENABLED, DwgViewer } from '@/features/documents/dwg-viewer'
+import { DWG_VIA_AUTODESK, DWG_VIEWER_ENABLED, DwgViewer } from '@/features/documents/dwg-viewer'
 import { OfficeViewer } from '@/features/documents/office-viewer'
 import { formatBytes } from '@/features/activity/api'
 import { applyRoomType, ffeDocsQuery, ffeItemsQuery, roomLinesQuery, roomTypesQuery } from '@/features/ffe/api'
@@ -119,7 +119,7 @@ function PlanPage() {
       ? { key: doc.storage_key, name: doc.file_name ?? '', mime: doc.file_mime ?? '', size: doc.file_size ?? 0 }
       : null
   const office = officeFile && !source ? officeKind(officeFile.name, officeFile.mime) : null
-  // DWG и DXF открываются просмотрщиком Autodesk: сам по себе, если PDF-печати нет, или по просьбе (?dwg=1), если она есть
+  // DWG и DXF открываются своим просмотрщиком (в браузере или через Autodesk): сам по себе, если PDF-печати нет, или по просьбе (?dwg=1), если она есть
   const dwgFile = DWG_VIEWER_ENABLED && officeFile && /\.(dwg|dxf)$/i.test(officeFile.name) ? officeFile : null
   const showDwg = !!dwgFile && (!source || !!search.dwg)
   const viewedRevision = viewVersion ? (viewVersion.revision || `№${viewVersion.version_no}`) : doc.current_revision
@@ -1300,7 +1300,7 @@ function DwgScreen({
             {revision && <span className="ident rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{revision}</span>}
           </h1>
           <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-            <FileKindBadge name={file.name} mime={file.mime} /> {tr('Чертёж DWG в просмотрщике Autodesk')} · {file.name}
+            <FileKindBadge name={file.name} mime={file.mime} /> {DWG_VIA_AUTODESK ? tr('Чертёж DWG в просмотрщике Autodesk') : tr('Чертёж DWG')} · {file.name}
             {file.size > 0 && ` · ${formatBytes(file.size)}`}
           </p>
         </div>
@@ -1333,7 +1333,7 @@ function DwgScreen({
       )}
       <div className={`grid min-h-0 gap-3 ${panel ? 'lg:grid-cols-[minmax(0,1fr)_24rem]' : ''} ${full ? 'flex-1 grid-rows-[minmax(0,1fr)]' : ''}`}>
         <div className={`min-h-0 overflow-hidden rounded-lg border bg-card ${full ? 'h-full' : 'h-[max(26rem,calc(100svh-10.5rem))]'}`}>
-          <DwgViewer storageKey={file.key} />
+          <DwgViewer storageKey={file.key} name={file.name} size={file.size} />
         </div>
         {panel && (
           <aside aria-label={tr('Сведения о документе')} className={`min-h-0 overflow-y-auto pr-0.5 ${full ? 'h-full' : 'lg:h-[max(26rem,calc(100svh-10.5rem))]'}`}>

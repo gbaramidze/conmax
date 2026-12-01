@@ -204,6 +204,24 @@ importers:
       '@hookform/resolvers':
         specifier: ^6.0.0
         version: 6.0.0(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.90.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)
+      '@mlightcad/cad-simple-viewer':
+        specifier: 1.8.0
+        version: 1.8.0(@mlightcad/data-model@1.16.7)(@mlightcad/mtext-parser@1.5.7)(@mlightcad/mtext-renderer@0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0))(@mlightcad/three-renderer@1.8.0(@mlightcad/data-model@1.16.7)(@mlightcad/mtext-parser@1.5.7)(@mlightcad/mtext-renderer@0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0))(@velipso/polybool@1.1.1)(three@0.187.0))(lodash-es@4.17.21)(three@0.187.0)
+      '@mlightcad/data-model':
+        specifier: 1.16.7
+        version: 1.16.7
+      '@mlightcad/libredwg-converter':
+        specifier: 3.16.7
+        version: 3.16.7(@mlightcad/data-model@1.16.7)
+      '@mlightcad/mtext-parser':
+        specifier: 1.5.7
+        version: 1.5.7
+      '@mlightcad/mtext-renderer':
+        specifier: 0.13.10
+        version: 0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0)
+      '@mlightcad/three-renderer':
+        specifier: 1.8.0
+        version: 1.8.0(@mlightcad/data-model@1.16.7)(@mlightcad/mtext-parser@1.5.7)(@mlightcad/mtext-renderer@0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0))(@velipso/polybool@1.1.1)(three@0.187.0)
       '@pdf-lib/fontkit':
         specifier: ^1.1.1
         version: 1.1.1
@@ -243,6 +261,9 @@ importers:
       '@tiptap/suggestion':
         specifier: ^3.32.0
         version: 3.32.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)
+      '@velipso/polybool':
+        specifier: 1.1.1
+        version: 1.1.1
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -273,6 +294,9 @@ importers:
       jszip:
         specifier: 3.10.2
         version: 3.10.2
+      lodash-es:
+        specifier: 4.17.21
+        version: 4.17.21
       lucide-react:
         specifier: ^1.60.0
         version: 1.60.0(@types/react@19.3.0)(react@19.3.1)
@@ -847,6 +871,70 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@lukeed/csprng@1.1.0':
+    resolution: {integrity: sha512-Z7C/xXCiGWsg0KuKsHTKJxbWhpI3Vs5GwLfOean7MGyVFGqdRgBbAjOCh6u4bbjPc/8MJ2pZmK/0DLdCbivLDA==}
+    engines: {node: '>=8'}
+
+  '@mlightcad/cad-simple-viewer@1.8.0':
+    resolution: {integrity: sha512-pkYhyIJomF9O43xvGyfSzmlqzF+2UiKIhFJ99u2PAzUhiYhWb29huzlFGREx4sItkHz9DhCUIGqrfwjdChHcsw==}
+    peerDependencies:
+      '@mlightcad/data-model': 1.16.7
+      '@mlightcad/mtext-parser': 1.5.7
+      '@mlightcad/mtext-renderer': 0.13.10
+      '@mlightcad/three-renderer': ^1.8.0
+      lodash-es: 4.17.21
+      three: ^0.186.1
+
+  '@mlightcad/common@1.16.8':
+    resolution: {integrity: sha512-pX4CG+BK4c7MgujGQd0P2yyHZO55K3SNM7z2V04OZGt4zcjf2XHmIakD6lJwZM/GdlBeJ3DV5ldzeHGouyjDPw==}
+
+  '@mlightcad/data-model@1.16.7':
+    resolution: {integrity: sha512-GZrDGisxxMnZXng9rruzA80AFWktTCfb6VvQ6YXPJtPGWGrN7iO7wJp+zU14T4NTuMUIgSxxGoRN3fU+dowaow==}
+
+  '@mlightcad/emf-converter@1.16.8':
+    resolution: {integrity: sha512-S05aaEtONCbVeACOBP6EpzKpGBbuX6EEm+SRs9h82o3pXesQizKx3nmU6T1oo1nbkOK1IG6rnDfgB4g+Kvg7Xw==}
+
+  '@mlightcad/geometry-engine@3.16.8':
+    resolution: {integrity: sha512-2n+HMwSTulkVxutjdqLfM1eWOy4RgwZM75l/1cxzMnBkzW24zH/BA9rzDPK6sMS6yvACtglskzsW/f8ajsxfyw==}
+    peerDependencies:
+      '@mlightcad/common': ^1.16.8
+
+  '@mlightcad/graphic-interface@3.16.8':
+    resolution: {integrity: sha512-1iZ81W8DMw6UUpz4urnEfrDdvs+ZZMFcOpmklkON06mqmK65cJvJAP2DbPypiSc+hpxc8fJ1V1JI83HzOelXag==}
+    peerDependencies:
+      '@mlightcad/common': ^1.16.8
+      '@mlightcad/geometry-engine': ^3.16.8
+
+  '@mlightcad/libredwg-converter@3.16.7':
+    resolution: {integrity: sha512-wEDutCvJ3hbdfkJ2PK1hBPPDcnmvAvTdG/ccIFmam5dU8vnHfr2ocjI7X03u5w9WfbAIpmcwuHr9eJEMw2VBXQ==}
+    peerDependencies:
+      '@mlightcad/data-model': ^1.16.7
+
+  '@mlightcad/libredwg-web@0.9.5':
+    resolution: {integrity: sha512-ifoLy4/jbnLADNanl6c2I5JLW1pacngJIbe8VyRL1ejRwHXkTSl/YFIgZ8p2jv/+fma1m/+8Df+mgCPXHtTY8Q==}
+    engines: {node: '>=20'}
+
+  '@mlightcad/mtext-parser@1.5.7':
+    resolution: {integrity: sha512-CoXa04hITe1WA8F7bg1na5wSsbTmAbjOt9CQNHbjT48tFyR4hkqcXKX0nln3Szwxm9v7IsTK6vNFvtVd5FHjzg==}
+
+  '@mlightcad/mtext-renderer@0.13.10':
+    resolution: {integrity: sha512-UO2Ij1i8RnUMmMENiHtXOXZfELNWIbtOgnjYZ8lflxGWHtiDGHhDZ9S3cQRIlcJxvaPJBHuDbSUTFMel7vLYcw==}
+    peerDependencies:
+      '@mlightcad/mtext-parser': ^1.5.7
+      three: '>=0.185.1'
+
+  '@mlightcad/shx-parser@1.4.6':
+    resolution: {integrity: sha512-zwLVdRAUIH+Ud4/r695XhdRYLoPKhek0wXp/Cc+sDotXAHtDQFb5JcDqrmREtAW8viNPPgP6Y/LB00VjxR77AQ==}
+
+  '@mlightcad/three-renderer@1.8.0':
+    resolution: {integrity: sha512-QAyDInqJNn/qhn7IwIRS67BlLLdwTFXmRYAiRHu9ecb2YskpTWOkqwiYzXu2jHIPib6QnB2vD78s2qOINfRUxA==}
+    peerDependencies:
+      '@mlightcad/data-model': 1.16.7
+      '@mlightcad/mtext-parser': 1.5.7
+      '@mlightcad/mtext-renderer': 0.13.10
+      '@velipso/polybool': ^1.1.1
+      three: ^0.186.1
 
   '@modelcontextprotocol/sdk@1.32.1':
     resolution: {integrity: sha512-2DdE+SJDtzLEEWzY1ZjY7Q+VcPhcV1KisD3zI4u0XZyktsjHum1mwbMI+JaulUBi2OZk+KJAi2uPXzxichPkdw==}
@@ -2301,6 +2389,9 @@ packages:
   '@types/webxr@0.5.24':
     resolution: {integrity: sha512-h8fgEd/DpoS9CBrjEQXR+dIDraopAEfu4wYVNY2tEPwk60stPWhvZMf4Foo5FakuQ7HFZoa8WceaWFervK2Ovg==}
 
+  '@velipso/polybool@1.1.1':
+    resolution: {integrity: sha512-HlWrm/wloLkUDHPQ1AgUdXysKL3y+rqV94udU5CVTtEPci5v6WjEfozNJTOOSwCsz50ySIxJK4gABqfbx1sD7A==}
+
   '@vitejs/plugin-basic-ssl@2.3.0':
     resolution: {integrity: sha512-bdyo8rB3NnQbikdMpHaML9Z1OZPBu6fFOBo+OtxsBlvMJtysWskmBcnbIDhUqgC8tcxNv/a+BcV5U+2nQMm1OQ==}
     engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
@@ -3061,6 +3152,9 @@ packages:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
 
+  idb@8.0.4:
+    resolution: {integrity: sha512-jd0ITCrN+Zah4J7R/Z2jnR3W7A4BXDAjmo62MwWuSjxCiueUAf7X5rbodEdidWzeknwXHmLpdZkoiiCppNi30Q==}
+
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
 
@@ -3493,6 +3587,9 @@ packages:
     resolution: {integrity: sha512-7AO748wWnIhNqAuaty2ZWHkQHRSNfPVIsPIfwEOWO22AmaoVrWavlOcMR5nzTLNYvp36X220/maaRsrec1G65A==}
     engines: {node: '>=6'}
 
+  lodash-es@4.17.21:
+    resolution: {integrity: sha512-mKnC+QJ9pWVzv+C4/U3rRsHapFfHvQFoFB92e52xeyGMcX6/OlIl78je1u8vePzYZSkkogMPJ2yjxxsb89cxyw==}
+
   lodash.defaults@4.2.0:
     resolution: {integrity: sha512-qjxPLHd3r5DnsdGacqOMU6pb/avJzdh9tFX2ymgoZE27BmjXrNy/y4LoaiTeAb+O3gL8AfpJGtqfX/ae2leYYQ==}
 
@@ -3536,6 +3633,10 @@ packages:
   log-symbols@6.0.0:
     resolution: {integrity: sha512-i24m8rpwhmPIS4zscNzK6MSEhk0DUWa/8iYQWxhffV8jkI4Phvs3F+quL5xvS0gdQR0FyTCMMH33Y78dDTzzIw==}
     engines: {node: '>=18'}
+
+  loglevel@1.9.2:
+    resolution: {integrity: sha512-HgMmCqIJSAKqo68l0rS2AanEWfkxaZ5wNiEFb5ggm08lDs9Xl2KxBlX3PTcaD2chBM1gXAYf491/M2Rv8Jwayg==}
+    engines: {node: '>= 0.6.0'}
 
   lop@0.4.2:
     resolution: {integrity: sha512-RefILVDQ4DKoRZsJ4Pj22TxE3omDO47yFpkIBoDKzkqPRISs5U1cnAdg/5583YPkWPaLIYHOKRMQSvjFsO26cw==}
@@ -3726,6 +3827,10 @@ packages:
   open@8.4.2:
     resolution: {integrity: sha512-7x81NCL719oNbsq/3mh+hVrAWmFuEYUqrq/Iw3kUzH8ReypT9QQ0BLoJS7/G9k6N81XjW4qHWtjWwe/9eLy1EQ==}
     engines: {node: '>=12'}
+
+  opentype.js@2.0.0:
+    resolution: {integrity: sha512-kCyjv6xdDY1W/jLWZ/L3QhhTlKUqDZMQ5+Jdlw12b3dXkKNpYBqqlMMj0YDQPShWFTMwgZI1hG14kN3XUDSg/A==}
+    hasBin: true
 
   option@0.2.4:
     resolution: {integrity: sha512-pkEqbDyl8ou5cpq+VsnQbe/WlEy5qS7xPzMS1U55OCG9KPvwFD46zDbxQIj3egJSFc3D+XhYOPUzz49zQAVy7A==}
@@ -4375,6 +4480,10 @@ packages:
     resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
     engines: {node: '>=14.17'}
     hasBin: true
+
+  uid@2.0.2:
+    resolution: {integrity: sha512-u3xV3X7uzvi5b1MncmZo3i2Aw222Zk1keqLA1YkHldREkAhAqi65wuPfe7lHx8H/Wzy+8CE7S7uS3jekIM5s8g==}
+    engines: {node: '>=8'}
 
   unbox-primitive@1.1.0:
     resolution: {integrity: sha512-nWJ91DjeOkej/TA8pXQ3myruKpKEYgqvpw9lz4OPHj/NWFNluYrjbz9j01CJ8yKQd2g4jFoOkINCTW2I5LEEyw==}
@@ -5067,6 +5176,68 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@lukeed/csprng@1.1.0': {}
+
+  '@mlightcad/cad-simple-viewer@1.8.0(@mlightcad/data-model@1.16.7)(@mlightcad/mtext-parser@1.5.7)(@mlightcad/mtext-renderer@0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0))(@mlightcad/three-renderer@1.8.0(@mlightcad/data-model@1.16.7)(@mlightcad/mtext-parser@1.5.7)(@mlightcad/mtext-renderer@0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0))(@velipso/polybool@1.1.1)(three@0.187.0))(lodash-es@4.17.21)(three@0.187.0)':
+    dependencies:
+      '@mlightcad/data-model': 1.16.7
+      '@mlightcad/mtext-parser': 1.5.7
+      '@mlightcad/mtext-renderer': 0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0)
+      '@mlightcad/three-renderer': 1.8.0(@mlightcad/data-model@1.16.7)(@mlightcad/mtext-parser@1.5.7)(@mlightcad/mtext-renderer@0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0))(@velipso/polybool@1.1.1)(three@0.187.0)
+      lodash-es: 4.17.21
+      three: 0.187.0
+
+  '@mlightcad/common@1.16.8':
+    dependencies:
+      loglevel: 1.9.2
+
+  '@mlightcad/data-model@1.16.7':
+    dependencies:
+      '@mlightcad/common': 1.16.8
+      '@mlightcad/emf-converter': 1.16.8
+      '@mlightcad/geometry-engine': 3.16.8(@mlightcad/common@1.16.8)
+      '@mlightcad/graphic-interface': 3.16.8(@mlightcad/common@1.16.8)(@mlightcad/geometry-engine@3.16.8(@mlightcad/common@1.16.8))
+      uid: 2.0.2
+
+  '@mlightcad/emf-converter@1.16.8': {}
+
+  '@mlightcad/geometry-engine@3.16.8(@mlightcad/common@1.16.8)':
+    dependencies:
+      '@mlightcad/common': 1.16.8
+
+  '@mlightcad/graphic-interface@3.16.8(@mlightcad/common@1.16.8)(@mlightcad/geometry-engine@3.16.8(@mlightcad/common@1.16.8))':
+    dependencies:
+      '@mlightcad/common': 1.16.8
+      '@mlightcad/geometry-engine': 3.16.8(@mlightcad/common@1.16.8)
+
+  '@mlightcad/libredwg-converter@3.16.7(@mlightcad/data-model@1.16.7)':
+    dependencies:
+      '@mlightcad/data-model': 1.16.7
+      '@mlightcad/libredwg-web': 0.9.5
+
+  '@mlightcad/libredwg-web@0.9.5': {}
+
+  '@mlightcad/mtext-parser@1.5.7': {}
+
+  '@mlightcad/mtext-renderer@0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0)':
+    dependencies:
+      '@mlightcad/mtext-parser': 1.5.7
+      '@mlightcad/shx-parser': 1.4.6
+      iconv-lite: 0.7.3
+      idb: 8.0.4
+      opentype.js: 2.0.0
+      three: 0.187.0
+
+  '@mlightcad/shx-parser@1.4.6': {}
+
+  '@mlightcad/three-renderer@1.8.0(@mlightcad/data-model@1.16.7)(@mlightcad/mtext-parser@1.5.7)(@mlightcad/mtext-renderer@0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0))(@velipso/polybool@1.1.1)(three@0.187.0)':
+    dependencies:
+      '@mlightcad/data-model': 1.16.7
+      '@mlightcad/mtext-parser': 1.5.7
+      '@mlightcad/mtext-renderer': 0.13.10(@mlightcad/mtext-parser@1.5.7)(three@0.187.0)
+      '@velipso/polybool': 1.1.1
+      three: 0.187.0
 
   '@modelcontextprotocol/sdk@1.32.1(zod@4.6.7)':
     dependencies:
@@ -6488,6 +6659,10 @@ snapshots:
 
   '@types/webxr@0.5.24': {}
 
+  '@velipso/polybool@1.1.1':
+    dependencies:
+      tslib: 2.8.1
+
   '@vitejs/plugin-basic-ssl@2.3.0(vite@8.3.4(@types/node@24.19.2)(jiti@2.7.0))':
     dependencies:
       vite: 8.3.4(@types/node@24.19.2)(jiti@2.7.0)
@@ -7343,6 +7518,8 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
 
+  idb@8.0.4: {}
+
   ieee754@1.2.1: {}
 
   ignore@5.3.2: {}
@@ -7678,6 +7855,8 @@ snapshots:
       p-locate: 3.0.0
       path-exists: 3.0.0
 
+  lodash-es@4.17.21: {}
+
   lodash.defaults@4.2.0: {}
 
   lodash.difference@4.5.0: {}
@@ -7708,6 +7887,8 @@ snapshots:
     dependencies:
       chalk: 5.6.2
       is-unicode-supported: 1.3.0
+
+  loglevel@1.9.2: {}
 
   lop@0.4.2:
     dependencies:
@@ -7891,6 +8072,8 @@ snapshots:
       define-lazy-prop: 2.0.0
       is-docker: 2.2.1
       is-wsl: 2.2.0
+
+  opentype.js@2.0.0: {}
 
   option@0.2.4: {}
 
@@ -8743,6 +8926,10 @@ snapshots:
       typed-array-byte-offset: 1.0.5
 
   typescript@6.0.3: {}
+
+  uid@2.0.2:
+    dependencies:
+      '@lukeed/csprng': 1.1.0
 
   unbox-primitive@1.1.0:
     dependencies:

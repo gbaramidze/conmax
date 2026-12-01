@@ -1,15 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Loader2, RotateCw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
 import { tr } from '@/lib/tr'
 
 /**
- * Просмотр DWG через Autodesk включается, когда на сервере есть ключи APS: `VITE_DWG_VIEWER=on` в `.env.local`.
+ * Просмотр DWG включается через `VITE_DWG_VIEWER`:
+ * - `on` — через Autodesk, когда на сервере есть ключи APS;
+ * - `cad` — прямо в браузере (cad-viewer), без внешних сервисов; проба, модуль чтения DWG под GPL-3.0.
  * Пока выключен, DWG открывается через приложенную PDF-печать, а кнопки «Открыть DWG» в интерфейсе нет.
  */
-export const DWG_VIEWER_ENABLED = import.meta.env.VITE_DWG_VIEWER === 'on'
+export const DWG_VIEWER_ENABLED = import.meta.env.VITE_DWG_VIEWER === 'on' || import.meta.env.VITE_DWG_VIEWER === 'cad'
+/** Просмотр силами Autodesk (иначе — в браузере). */
+export const DWG_VIA_AUTODESK = import.meta.env.VITE_DWG_VIEWER !== 'cad'
+
+// Условие стоит прямо у import(): без флага сборщик выбрасывает просмотрщик и модуль под GPL из сборки целиком
+const CadViewer = import.meta.env.VITE_DWG_VIEWER === 'cad' ? lazy(() => import('./cad-viewer').then((m) => ({ default: m.CadViewer }))) : null
 
 /** Ответ функции `dwg-view`: где сейчас просмотр файла и, когда готов, чем его открыть. */
 export interface DwgView {
@@ -92,11 +99,21 @@ const ERROR_TEXTS: Record<string, string> = {
   upload_timeout: tr('Отправка файла в Autodesk оборвалась.'),
 }
 
+/** Просмотр DWG и DXF: в браузере (cad-viewer) или через Autodesk — смотря что включено. */
+export function DwgViewer({ storageKey, name, size }: { storageKey: string; name: string; size: number }) {
+  if (!CadViewer) return <AutodeskViewer storageKey={storageKey} />
+  return (
+    <Suspense fallback={<Centered busy>{tr('Открываем чертёж…')}</Centered>}>
+      <CadViewer storageKey={storageKey} name={name} size={size} />
+    </Suspense>
+  )
+}
+
 /**
  * Просмотр DWG и DXF в браузере через Autodesk Platform Services: слои, листы (вкладки раскладок), измерения, текст.
  * При первом открытии файл переводится в формат просмотра (от секунд до нескольких минут), дальше открывается сразу.
  */
-export function DwgViewer({ storageKey }: { storageKey: string }) {
+function AutodeskViewer({ storageKey }: { storageKey: string }) {
   const qc = useQueryClient()
   const key = ['dwg-view', storageKey]
   const host = useRef<HTMLDivElement>(null)

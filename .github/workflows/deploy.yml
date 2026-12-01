@@ -31,6 +31,9 @@ jobs:
         env:
           VITE_SUPABASE_URL: /supabase
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          # Просмотр DWG в браузере (cad-viewer). Модуль чтения DWG под GPL-3.0: включён на время пробы решением владельца
+          # (01.12.2026, сайтом ещё никто не пользуется). Вернуться к лицензии до начала работы; выключить — убрать строку.
+          VITE_DWG_VIEWER: cad
 
       - name: SSH-доступ к серверу
         env:
