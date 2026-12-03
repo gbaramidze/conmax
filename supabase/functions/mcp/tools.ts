@@ -1,4 +1,4 @@
-// Описания инструментов MCP. Сами запросы — функции private.mcp_* (миграция 173); имена должны совпадать с private.mcp_tool.
+// Описания инструментов MCP. Сами запросы — функции private.mcp_* (миграции 173–175); имена должны совпадать с private.mcp_tool.
 
 type Prop = { type: 'string' | 'boolean' | 'integer'; description: string; enum?: string[]; minimum?: number; maximum?: number }
 export interface Tool {
@@ -11,6 +11,7 @@ export interface Tool {
 
 const project: Prop = { type: 'string', description: 'Project code, for example RTG1 (see list_projects)' }
 const floor: Prop = { type: 'string', description: 'Floor: number ("3"), name, code ("F03") or full path ("K1.S1.F03")' }
+const place: Prop = { type: 'string', description: 'Only this place and everything inside it: room number ("501"), floor ("3"), code, name or path' }
 const paging: Record<string, Prop> = {
   limit: { type: 'integer', description: 'Rows per page (default 50)', minimum: 1, maximum: 100 },
   offset: { type: 'integer', description: 'Rows to skip, for the next page', minimum: 0, maximum: 100000 },
@@ -101,6 +102,277 @@ export const TOOLS: Tool[] = [
     'Work on a floor and in all its rooms: started work, work that should have started, schedule activities and open tasks.',
     { project, floor },
     ['project', 'floor'],
+  ),
+
+  // Этап 1 (миграция 174)
+  tool(
+    'search_tasks',
+    'Search tasks',
+    'Find tasks, issues, RFIs and punch items of a project that this user may see: by words, status, type, assignee or place. Use task for the details.',
+    {
+      project,
+      query: { type: 'string', description: 'Words from the key, title or description; leave out for all' },
+      status: { type: 'string', description: 'Default open (not done and not cancelled)', enum: ['open', 'in_progress', 'blocked', 'overdue', 'done', 'all'] },
+      type: { type: 'string', description: 'Kind of task', enum: ['task', 'issue', 'rfi', 'punch', 'constraint', 'action_item', 'review'] },
+      assignee: { type: 'string', description: '"me", or words from the assignee name or company' },
+      place,
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'task',
+    'Task',
+    'One task in detail: description, status, people, dates, place, subtasks and the latest comments.',
+    { project, key: { type: 'string', description: 'Task key, for example RTG1-T-7' } },
+    ['project', 'key'],
+  ),
+  tool(
+    'boards',
+    'Boards',
+    'Project boards (Trello-like). Without board: the list of boards this user may see. With board: its columns and cards, filtered by state and words.',
+    {
+      project,
+      board: { type: 'string', description: 'board_id from the list, or the board title' },
+      state: { type: 'string', description: 'Which cards, default open (not completed)', enum: ['open', 'overdue', 'done', 'all'] },
+      query: { type: 'string', description: 'Words from the card title or description' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'board_card',
+    'Board card',
+    'One board card in detail: description, checklists, members, labels and the latest comments.',
+    { card_id: { type: 'string', description: 'card_id from boards' } },
+    ['card_id'],
+  ),
+  tool(
+    'field_notes',
+    'Field notes',
+    'Site notes (remarks left on a place, addressed to a person or a contractor), open or done. They are not tasks.',
+    {
+      project,
+      status: { type: 'string', description: 'Default open', enum: ['open', 'done', 'all'] },
+      to_me: { type: 'boolean', description: 'Only notes addressed to the connected user' },
+      place,
+      query: { type: 'string', description: 'Words from the note text, author or addressee' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'meetings',
+    'Meetings',
+    'Project meetings with date, status, number of decisions and open action items. Use meeting for the agenda and decisions.',
+    {
+      project,
+      when: { type: 'string', description: 'Default all (newest first); upcoming is sorted from the nearest', enum: ['upcoming', 'past', 'all'] },
+      query: { type: 'string', description: 'Words from the key, title or place' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'meeting',
+    'Meeting',
+    'One meeting: participants and attendance, agenda with notes, decisions, action items and the minutes summary.',
+    { project, key: { type: 'string', description: 'Meeting key, for example ZK7-M-1' } },
+    ['project', 'key'],
+  ),
+  tool(
+    'place',
+    'Place',
+    'Everything about a room, floor, section or building: where it is, what is inside, room type and area, furniture, open tasks and field notes, inspections and plan sheets. Counts include all places inside it.',
+    { project, place: { ...place, description: 'Room number ("501"), floor ("3"), code ("R501", "F03"), name or path ("H.F05.R501")' } },
+    ['project', 'place'],
+  ),
+  tool(
+    'plans',
+    'Plans',
+    'Plan sheets and drawings with links that open them. For "the plan of floor 14" or "the scheme of room 1405" call it with place: it returns the sheets attached to that place in Documents first, '
+      + 'then its room type plan, sheets where it or the rooms inside it are outlined, and the plan of the floor that contains it, plus scheme pictures. Needs the Documents module.',
+    { project, place, query: { type: 'string', description: 'Words from the sheet title or code, to narrow the list. Not needed to find a floor plan: use place' }, ...paging },
+    ['project'],
+  ),
+  tool(
+    'inspections',
+    'Inspections',
+    'Work inspection reports: place, contractor, date, result (A/C/R) and open remarks. Use inspection for the remarks.',
+    {
+      project,
+      place,
+      status: { type: 'string', description: 'Default all', enum: ['draft', 'issued', 'all'] },
+      result: { type: 'string', description: 'Report result: A accepted, C with comments, R not accepted', enum: ['A', 'C', 'R'] },
+      open_remarks_only: { type: 'boolean', description: 'Only reports with unresolved remarks' },
+      query: { type: 'string', description: 'Words from the key, title, place or contractor' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'inspection',
+    'Inspection report',
+    'One inspection report with its remarks (unresolved first), signatures and linked tasks.',
+    { project, key: { type: 'string', description: 'Report key, for example RTG1-IR-13' } },
+    ['project', 'key'],
+  ),
+  tool(
+    'schedule',
+    'Schedule',
+    'Schedule activities and milestones: planned and actual dates, percent complete, critical path, late work. Needs the Schedule module and schedule access.',
+    {
+      project,
+      state: {
+        type: 'string',
+        description: 'Default not_finished. starting_soon = starts within 14 days',
+        enum: ['not_finished', 'late', 'in_progress', 'due_not_started', 'starting_soon', 'critical', 'done', 'all'],
+      },
+      place,
+      query: { type: 'string', description: 'Words from the activity name or contractor' },
+      ...paging,
+    },
+    ['project'],
+  ),
+
+  // Этап 2 (миграция 175)
+  tool(
+    'purchase_requests',
+    'Purchase requests',
+    'Material purchase requests of a project (or the company OFFICE project for department requests): status, supplier, amount, approvals, what waits for this user. Needs the Procurement module.',
+    {
+      project,
+      show: { type: 'string', description: 'Default active (not delivered, rejected or cancelled). waiting_me = needs this user’s approval, payment or stock answer', enum: ['active', 'waiting_me', 'delivered', 'closed', 'all'] },
+      query: { type: 'string', description: 'Words from the key, title, supplier, requester or buyer' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'purchase_request',
+    'Purchase request',
+    'One purchase request in detail: items, quotes from suppliers, approvals, delivery, receipts and payments. Prices only for people who may see them.',
+    { project, key: { type: 'string', description: 'Request key, for example RTG1-PR-2' } },
+    ['project', 'key'],
+  ),
+  tool(
+    'rfqs',
+    'Requests for quotation',
+    'Requests for quotation (RFQ): status, number of quotes, winner and the linked purchase request.',
+    { project, status: { type: 'string', description: 'RFQ status, for example open' }, query: { type: 'string', description: 'Words from the key or title' }, ...paging },
+    ['project'],
+  ),
+  tool(
+    'suppliers',
+    'Suppliers',
+    'The company list of suppliers: category, status, contacts, number of quotes and wins, paid amount in GEL.',
+    {
+      query: { type: 'string', description: 'Words from the name, category, country or contact' },
+      status: { type: 'string', description: 'active or restricted (the company does not buy from them)', enum: ['active', 'restricted'] },
+      ...paging,
+    },
+  ),
+  tool(
+    'equipment',
+    'Equipment on plans',
+    'Equipment drawn on plan sheets (cameras, panels, routes…): type, status (planned, installed, checked, defect), room and sheet, with counts by type.',
+    {
+      project,
+      place,
+      type: { type: 'string', description: 'Words from the equipment type, for example "camera"' },
+      status: { type: 'string', description: 'Equipment status', enum: ['planned', 'installed', 'checked', 'defect'] },
+      query: { type: 'string', description: 'Words from the type, label, variant or notes' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'changes',
+    'Contract changes',
+    'Change requests: reason, cost and schedule impact, status and decision, with totals. Needs the Contracts module and change access.',
+    {
+      project,
+      status: { type: 'string', description: 'Default all. open = draft, assessment or approval', enum: ['open', 'draft', 'assessment', 'approval', 'approved', 'rejected', 'implemented', 'cancelled', 'all'] },
+      key: { type: 'string', description: 'One change by key' },
+      query: { type: 'string', description: 'Words from the key, title, description or reason' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'risks',
+    'Risks',
+    'Project risk register: probability, impact, score, cost and schedule impact, owner, response and mitigation. Sorted by score.',
+    {
+      project,
+      status: { type: 'string', description: 'Default active (all except closed)', enum: ['active', 'open', 'monitoring', 'occurred', 'closed', 'all'] },
+      category: { type: 'string', description: 'Risk category', enum: ['design', 'procurement', 'contractor', 'site', 'regulatory', 'financial', 'safety', 'weather', 'other'] },
+      min_score: { type: 'integer', description: 'Only risks with at least this score (1–25)', minimum: 1, maximum: 25 },
+      query: { type: 'string', description: 'Words from the key, title, description or mitigation' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'cost_control',
+    'Cost and schedule control (EVM)',
+    'Earned value today: planned value, earned value, actual cost, CPI, SPI, forecast at completion, by budget item, and the most lagging work. Needs budget access and the Budget and Schedule modules.',
+    { project },
+    ['project'],
+  ),
+  tool(
+    'contractors',
+    'Contractors',
+    'Companies working on the project: people on the project, disciplines, active work items, open and overdue tasks. Needs the Staffing module.',
+    { project, query: { type: 'string', description: 'Words from the company name' } },
+    ['project'],
+  ),
+  tool(
+    'site_walks',
+    'Site walks and checks',
+    'Site walks (progress reports by foremen and independent quantity checks) with results and blocked work, plus open discrepancies between reported and checked quantities.',
+    { project, kind: { type: 'string', description: 'Default all', enum: ['report', 'check', 'all'] }, place, ...paging },
+    ['project'],
+  ),
+  tool(
+    'signals',
+    'Signals',
+    'Automatic warnings from project data (late work, blocked tasks, budget overruns…) with severity and facts.',
+    {
+      project,
+      status: { type: 'string', description: 'Default open', enum: ['open', 'resolved', 'dismissed', 'all'] },
+      severity: { type: 'string', description: 'This severity and higher', enum: ['info', 'warning', 'high', 'critical'] },
+      query: { type: 'string', description: 'Words from the title or rule' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'work_progress',
+    'Work progress and quantities',
+    'Work items with planned, approved and pending quantities, percent done, late work and disputed checks, by place, contractor or discipline. Needs the Schedule module.',
+    {
+      project,
+      state: { type: 'string', description: 'Default not_done', enum: ['not_done', 'not_started', 'in_progress', 'late', 'waiting_approval', 'disputed', 'done', 'all'] },
+      place,
+      query: { type: 'string', description: 'Words from the work name, contractor or discipline' },
+      ...paging,
+    },
+    ['project'],
+  ),
+  tool(
+    'daily_logs',
+    'Daily logs',
+    'Daily site logs: weather, people and equipment on site, work done, events, stoppages.',
+    {
+      project,
+      from: { type: 'string', description: 'First date, YYYY-MM-DD' },
+      to: { type: 'string', description: 'Last date, YYYY-MM-DD' },
+      stopped_only: { type: 'boolean', description: 'Only days when work was stopped' },
+      query: { type: 'string', description: 'Words from the log texts' },
+      ...paging,
+    },
+    ['project'],
   ),
 ]
 
