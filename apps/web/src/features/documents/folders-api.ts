@@ -8,6 +8,7 @@ export interface FolderRow {
   parent_id: string | null
   name: string
   created_by: string | null
+  created_at: string
 }
 
 export const foldersQuery = (projectId: string) =>
@@ -16,7 +17,7 @@ export const foldersQuery = (projectId: string) =>
     queryFn: async () => {
       const { data, error } = await supabase
         .from('document_folders')
-        .select('id, parent_id, name, created_by')
+        .select('id, parent_id, name, created_by, created_at')
         .eq('project_id', projectId)
         .is('deleted_at', null)
         .order('name')
@@ -124,5 +125,24 @@ export function subtreeIds(node: FolderNode): string[] {
   return [node.id, ...node.children.flatMap(subtreeIds)]
 }
 
-/** Тип данных, которым строки документов передаются при перетаскивании в папку. */
+/** Тип данных, которым документы и папки передаются при перетаскивании в папку. */
 export const DRAG_TYPE = 'application/x-buildos-documents'
+
+export interface DragPayload {
+  docs: string[]
+  folders: string[]
+}
+
+/** Что перетащили: раньше передавался просто список id документов — понимаем и его. */
+export function readDrag(dt: DataTransfer): DragPayload | null {
+  const raw = dt.getData(DRAG_TYPE)
+  if (!raw) return null
+  try {
+    const v = JSON.parse(raw) as unknown
+    if (Array.isArray(v)) return { docs: v.map(String), folders: [] }
+    const p = v as Partial<DragPayload>
+    return { docs: p.docs ?? [], folders: p.folders ?? [] }
+  } catch {
+    return null
+  }
+}

@@ -2,7 +2,7 @@ import { tr } from '@/lib/tr'
 import { currentLocale } from '@/lib/i18n'
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { AlertCircle, CheckCircle2, FileStack, FolderUp, Loader2, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -114,7 +114,7 @@ function buildItems(picked: Picked[], defaultType: DocType): { items: Item[]; sk
 }
 
 /** Загрузка папки или нескольких файлов сразу: настройки общие, названия можно поправить по каждому файлу. */
-export function BulkUploadDialog({ projectId, baseFolderId = null, onClose }: { projectId: string; baseFolderId?: string | null; onClose: () => void }) {
+export function BulkUploadDialog({ projectId, baseFolderId = null, initial, onClose }: { projectId: string; baseFolderId?: string | null; /** файлы, уже перетащенные на страницу */ initial?: Picked[]; onClose: () => void }) {
   const { tenantId } = useAuth()
   const queryClient = useQueryClient()
   const { data: permissions } = useSuspenseQuery(myPermissionsQuery(projectId))
@@ -152,6 +152,12 @@ export function BulkUploadDialog({ projectId, baseFolderId = null, onClose }: { 
     setFinished(false)
     if (picked.length > MAX_FILES) toast.message(tr('Показаны первые {{MAX_FILES}} файлов. Остальные загрузите отдельно.', { MAX_FILES }))
   }
+
+  // файлы перетащили прямо на страницу документов — сразу показываем их список
+  useEffect(() => {
+    if (initial?.length) accept(initial)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const todo = items.filter((i) => i.include && i.status !== 'done')
   const done = items.filter((i) => i.status === 'done').length

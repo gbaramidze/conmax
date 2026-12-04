@@ -1,7 +1,7 @@
 import { tr } from '@/lib/tr'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { BellRing, FileText, Plus, X } from 'lucide-react'
+import { BellRing, FileText, Link2, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -20,12 +20,15 @@ export function EntityDocuments({
   projectId,
   code,
   title = tr('Документы'),
+  compact = false,
 }: {
   entity: { type: 'location' | 'task' | 'ffe_item' | 'room_type'; id: string }
   inherited?: { type: 'location' | 'task' | 'ffe_item' | 'room_type'; id: string }[]
   projectId: string
   code: string
   title?: string
+  /** Без пояснения «Документов нет»; выбор существующего документа — по кнопке «Привязать» */
+  compact?: boolean
 }) {
   const queryClient = useQueryClient()
   const { data: permissions } = useQuery(myPermissionsQuery(projectId))
@@ -34,6 +37,7 @@ export function EntityDocuments({
   const { data: all } = useQuery({ ...documentsQuery(projectId), enabled: canUpload })
   const [uploading, setUploading] = useState(false)
   const [pick, setPick] = useState('')
+  const [linking, setLinking] = useState(!compact)
 
   const refresh = () =>
     Promise.all([
@@ -72,8 +76,16 @@ export function EntityDocuments({
           {docs.length > 0 ? ` · ${docs.length}` : ''}
         </h3>
         {canUpload && (
-          <Button type="button" size="sm" variant="outline" onClick={() => setUploading(true)}>
-            <Plus />{tr('Загрузить')}</Button>
+          <span className="flex gap-2">
+            {!linking && linkable.length > 0 && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setLinking(true)}>
+                <Link2 />
+                {tr('Привязать')}
+              </Button>
+            )}
+            <Button type="button" size="sm" variant="outline" onClick={() => setUploading(true)}>
+              <Plus />{tr('Загрузить')}</Button>
+          </span>
         )}
       </div>
 
@@ -101,11 +113,11 @@ export function EntityDocuments({
             )
           })}
         </ul>
-      ) : (
+      ) : compact ? null : (
         <p className="text-sm text-muted-foreground">{tr('Документов нет. Загрузите или привяжите существующий.')}</p>
       )}
 
-      {canUpload && linkable.length > 0 && (
+      {canUpload && linking && linkable.length > 0 && (
         <div className="flex gap-2">
           <Select value={pick} onValueChange={setPick}>
             <SelectTrigger aria-label={tr('Привязать существующий документ')} className="min-w-0 flex-1">

@@ -1,234 +1,301 @@
 import { tr } from '@/lib/tr'
-import { useCanGoBack, useRouter } from '@tanstack/react-router'
-import { ArrowLeft, ArrowUp, BellRing, ChevronRight, Folder, FolderPlus, LayoutGrid, List } from 'lucide-react'
-import { useState } from 'react'
+import { currentLocale } from '@/lib/i18n'
+import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Grid2x2, Grid3x3, LayoutGrid, LayoutList, List, type LucideIcon, RotateCw, Rows3, Search, Square, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DOC_TYPE_LABELS, type DocumentRow } from '@/features/documents/api'
-import { DocThumb } from '@/features/documents/doc-thumb'
+import { fileKind } from '@/features/documents/file-kind'
 import type { FolderNode } from '@/features/documents/folders-api'
 import { cn } from '@/lib/utils'
 
-// Вид страницы документов «как в проводнике»: плитки папок и файлов, выделение мышью, контекстное меню.
+// Страница документов «как папка в Windows»: адресная строка, лента команд, дерево, область сведений, строка состояния.
 
-export type DocView = 'icons' | 'table'
-const VIEW_KEY = 'doc-view'
+// ---------------------------------------------------------------------------
+// Вид и сортировка — запоминаются в браузере
+// ---------------------------------------------------------------------------
+export type DocView = 'xl' | 'large' | 'medium' | 'small' | 'list' | 'details' | 'tiles'
+export const VIEWS: { value: DocView; label: string; icon: LucideIcon }[] = [
+  { value: 'xl', label: tr('Огромные значки'), icon: Square },
+  { value: 'large', label: tr('Крупные значки'), icon: Grid2x2 },
+  { value: 'medium', label: tr('Обычные значки'), icon: Grid3x3 },
+  { value: 'small', label: tr('Мелкие значки'), icon: LayoutGrid },
+  { value: 'list', label: tr('Список'), icon: List },
+  { value: 'details', label: tr('Таблица'), icon: Rows3 },
+  { value: 'tiles', label: tr('Плитка'), icon: LayoutList },
+]
+const VIEW_VALUES = new Set(VIEWS.map((v) => v.value))
 
-/** Выбранный вид запоминается в браузере: кто привык к таблице, так её и увидит. */
-export function useDocView(): [DocView, (v: DocView) => void] {
-  const [view, setView] = useState<DocView>(() => {
-    try {
-      return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'icons'
-    } catch {
-      return 'icons'
+export type SortKey = 'name' | 'modified' | 'type' | 'size'
+export interface SortState {
+  key: SortKey
+  desc: boolean
+}
+export const SORT_KEYS: { value: SortKey; label: string }[] = [
+  { value: 'name', label: tr('Имя') },
+  { value: 'modified', label: tr('Дата изменения') },
+  { value: 'type', label: tr('Тип') },
+  { value: 'size', label: tr('Размер') },
+]
+
+interface Prefs {
+  view: DocView
+  sort: SortState
+  pane: boolean
+}
+const PREFS_KEY = 'doc-explorer'
+
+function readPrefs(): Prefs {
+  const fallback: Prefs = { view: 'large', sort: { key: 'name', desc: false }, pane: false }
+  try {
+    const raw = localStorage.getItem(PREFS_KEY)
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<Prefs>
+      return {
+        view: p.view && VIEW_VALUES.has(p.view) ? p.view : fallback.view,
+        sort: p.sort && SORT_KEYS.some((s) => s.value === p.sort!.key) ? { key: p.sort.key, desc: !!p.sort.desc } : fallback.sort,
+        pane: !!p.pane,
+      }
     }
-  })
-  const set = (v: DocView) => {
-    setView(v)
-    try {
-      localStorage.setItem(VIEW_KEY, v)
-    } catch {
-      /* хранилище недоступно — вид не запомнится */
-    }
+    // прежняя настройка: «Значки» или «Таблица»
+    if (localStorage.getItem('doc-view') === 'table') return { ...fallback, view: 'details' }
+  } catch {
+    /* хранилище недоступно */
   }
-  return [view, set]
+  return fallback
 }
 
-/** Ключ элемента в выделении: у документа — его id, у папки — «f:» и id (id не пересекаются, но так видно, что это папка). */
+/** Вид, сортировка и область сведений: кто привык к таблице, так её и увидит. */
+export function useExplorerPrefs() {
+  const [prefs, setPrefs] = useState<Prefs>(readPrefs)
+  const patch = (p: Partial<Prefs>) =>
+    setPrefs((prev) => {
+      const next = { ...prev, ...p }
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify(next))
+      } catch {
+        /* не запомнится */
+      }
+      return next
+    })
+  return {
+    ...prefs,
+    setView: (view: DocView) => patch({ view }),
+    setSort: (sort: SortState) => patch({ sort }),
+    setPane: (pane: boolean) => patch({ pane }),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Элементы: папки и документы в одном списке
+// ---------------------------------------------------------------------------
+/** Ключ элемента в выделении: у документа — его id, у папки — «f:» и id. */
 export const folderKey = (id: string) => `f:${id}`
 export const isFolderKey = (key: string) => key.startsWith('f:')
 
-/** Элемент под курсором: плитка или строка таблицы помечены data-key. */
+/** Элемент под курсором: плитка или строка помечены data-key. */
 export const keyFromEvent = (e: { target: EventTarget | null }) => (e.target instanceof Element ? (e.target.closest<HTMLElement>('[data-key]')?.dataset.key ?? null) : null)
 
+export type ExItem =
+  | { kind: 'folder'; key: string; name: string; folder: FolderNode; count: number; items: number; modified: string | null }
+  | { kind: 'doc'; key: string; name: string; doc: DocumentRow; modified: string; size: number | null }
+
+export function typeLabel(item: ExItem): string {
+  if (item.kind === 'folder') return tr('Папка')
+  const k = fileKind(item.doc.file_name, item.doc.file_mime)
+  return k ? `${DOC_TYPE_LABELS[item.doc.doc_type]} · ${k.label}` : DOC_TYPE_LABELS[item.doc.doc_type]
+}
+
+const collator = () => new Intl.Collator(currentLocale(), { numeric: true, sensitivity: 'base' })
+
+/** Папки всегда сверху, как в проводнике; внутри — по выбранному столбцу. */
+export function sortItems(items: ExItem[], sort: SortState): ExItem[] {
+  const c = collator()
+  const byName = (a: ExItem, b: ExItem) => c.compare(a.name, b.name)
+  const cmp = (a: ExItem, b: ExItem): number => {
+    switch (sort.key) {
+      case 'modified':
+        return (a.modified ?? '').localeCompare(b.modified ?? '') || byName(a, b)
+      case 'type':
+        return c.compare(typeLabel(a), typeLabel(b)) || byName(a, b)
+      case 'size': {
+        const sa = a.kind === 'doc' ? (a.size ?? 0) : a.count
+        const sb = b.kind === 'doc' ? (b.size ?? 0) : b.count
+        return sa - sb || byName(a, b)
+      }
+      default:
+        return byName(a, b)
+    }
+  }
+  return [...items].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1
+    const r = cmp(a, b)
+    return sort.desc ? -r : r
+  })
+}
+
+export function formatSize(bytes: number | null | undefined): string {
+  if (bytes == null) return ''
+  const nf = (n: number, d = 1) => new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: d }).format(n)
+  if (bytes < 1024) return tr('{{n}} байт', { n: bytes })
+  if (bytes < 1024 ** 2) return tr('{{n}} КБ', { n: nf(Math.ceil(bytes / 1024), 0) })
+  if (bytes < 1024 ** 3) return tr('{{n}} МБ', { n: nf(bytes / 1024 ** 2) })
+  return tr('{{n}} ГБ', { n: nf(bytes / 1024 ** 3) })
+}
+
+const stampFmt = () => new Intl.DateTimeFormat(currentLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+export const formatStamp = (iso: string | null | undefined) => (iso ? stampFmt().format(new Date(iso)) : '')
+
 // ---------------------------------------------------------------------------
-// Строка пути: назад, вверх, папки, новая папка, переключатель вида
+// Значки: папка и лист с меткой типа — как в Windows
 // ---------------------------------------------------------------------------
-export function PathBar({ crumbs, extra, onRoot, onCrumb, onUp, onNewFolder, view, onView }: {
+export function FolderGlyph({ full, className }: { full?: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 40" className={className} aria-hidden>
+      <path d="M2 6a3 3 0 0 1 3-3h12.2a3 3 0 0 1 2.2.9L22.6 7H43a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#E8A317" />
+      {full && <rect x="6" y="9" width="36" height="20" rx="1.5" fill="#fff" stroke="#d6d3cd" strokeWidth=".75" />}
+      {full && <path d="M10 14h20M10 18h26M10 22h16" stroke="#cbd5e1" strokeWidth="1.2" />}
+      <path d="M2 14.5a3 3 0 0 1 3-3h38a3 3 0 0 1 3 3V34a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#FFC83D" />
+      <path d="M2 14.5a3 3 0 0 1 3-3h38a3 3 0 0 1 3 3v1H2z" fill="#FFD866" />
+    </svg>
+  )
+}
+
+const KIND_COLORS: Record<string, string> = {
+  PDF: '#e5484d',
+  XLS: '#30a46c',
+  DOC: '#3e63dd',
+  DWG: '#e0a100',
+  IMG: '#8e4ec6',
+  TXT: '#64748b',
+  ZIP: '#64748b',
+  BIM: '#12a594',
+}
+
+export function DocGlyph({ d, px }: { d: Pick<DocumentRow, 'file_name' | 'file_mime'>; px: number }) {
+  const k = fileKind(d.file_name, d.file_mime)
+  const color = (k && KIND_COLORS[k.label]) ?? '#94a3b8'
+  const label = px >= 32 ? k?.label : undefined
+  return (
+    <svg viewBox="0 0 40 48" width={px * (40 / 48)} height={px} className="shrink-0" aria-hidden>
+      <path d="M6 1.5h20.5L37 12v32.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-41a2 2 0 0 1 2-2z" fill="#fff" stroke="#c8ccd2" />
+      <path d="M26.5 1.5V10a2 2 0 0 0 2 2H37" fill="#eef0f3" stroke="#c8ccd2" />
+      {label ? (
+        <>
+          <rect x="1" y="27" width="30" height="13" rx="2" fill={color} />
+          <text x="16" y="36.6" textAnchor="middle" fontSize="9" fontWeight="700" fill="#fff" fontFamily="system-ui, sans-serif">
+            {label}
+          </text>
+        </>
+      ) : (
+        <rect x="4" y="34" width="33" height="10.5" fill={color} />
+      )}
+    </svg>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Адресная строка: назад, вперёд, вверх, обновить, путь, поиск
+// ---------------------------------------------------------------------------
+export function AddressBar({ crumbs, rootLabel, extra, onRoot, onCrumb, crumbDrop, dropOn, canBack, canForward, onBack, onForward, onUp, onRefresh, refreshing, query, onQuery, searchLabel }: {
   /** папки от верхней до текущей */
   crumbs: FolderNode[]
-  /** последний шаг пути, который не папка (например, «Без папки» в таблице) */
+  rootLabel: string
+  /** последний шаг пути, который не папка («Все документы», «Результаты поиска») */
   extra?: string
   onRoot: () => void
   onCrumb: (id: string) => void
-  /** нет — уже наверху */
+  /** куда можно бросить перетаскиваемое: null — корень */
+  crumbDrop?: (folderId: string | null) => React.HTMLAttributes<HTMLElement>
+  dropOn?: string | null
+  canBack: boolean
+  canForward: boolean
+  onBack: () => void
+  onForward: () => void
   onUp?: () => void
-  onNewFolder?: () => void
-  view: DocView
-  onView: (v: DocView) => void
+  onRefresh: () => void
+  refreshing: boolean
+  query: string
+  onQuery: (q: string) => void
+  searchLabel: string
 }) {
-  const router = useRouter()
-  const canGoBack = useCanGoBack()
-  const atRoot = crumbs.length === 0 && !extra
+  const nav = useRef<HTMLElement>(null)
+  // длинный путь прокручиваем к концу, как в проводнике
+  useEffect(() => {
+    if (nav.current) nav.current.scrollLeft = nav.current.scrollWidth
+  }, [crumbs.length, extra])
+  const crumbCls = (active: boolean, key: string) =>
+    cn('shrink-0 rounded px-1.5 py-0.5 hover:bg-muted', active ? 'text-foreground' : 'text-foreground/80', dropOn === key && 'bg-sky-500/20 ring-1 ring-sky-500')
   return (
-    <div className="flex min-h-11 items-center gap-1 rounded-lg border bg-card px-1.5 py-1 shadow-soft">
-      <Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" aria-label={tr('Назад')} title={tr('Назад')} disabled={!canGoBack} onClick={() => router.history.back()}>
-        <ArrowLeft />
-      </Button>
-      <Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" aria-label={tr('На уровень выше')} title={tr('На уровень выше')} disabled={!onUp} onClick={onUp}>
-        <ArrowUp />
-      </Button>
-      <nav aria-label={tr('Путь')} className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap text-sm [scrollbar-width:none]">
-        {atRoot ? (
-          <span className="shrink-0 px-1.5 font-medium">{tr('Документы')}</span>
-        ) : (
-          <button type="button" className="shrink-0 rounded px-1.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onRoot}>
-            {tr('Документы')}
-          </button>
-        )}
+    <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5 sm:flex-nowrap">
+      <div className="flex shrink-0 items-center">
+        <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={tr('Назад')} title={tr('Назад (Alt+←)')} disabled={!canBack} onClick={onBack}>
+          <ArrowLeft />
+        </Button>
+        <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={tr('Вперёд')} title={tr('Вперёд (Alt+→)')} disabled={!canForward} onClick={onForward}>
+          <ArrowRight />
+        </Button>
+        <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={tr('На уровень выше')} title={tr('На уровень выше (Alt+↑)')} disabled={!onUp} onClick={onUp}>
+          <ArrowUp />
+        </Button>
+        <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={tr('Обновить')} title={tr('Обновить (F5)')} onClick={onRefresh}>
+          <RotateCw className={cn(refreshing && 'animate-spin')} />
+        </Button>
+      </div>
+      <nav ref={nav} aria-label={tr('Путь')} className="flex h-8 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-md border bg-background px-1.5 text-sm [scrollbar-width:none] max-sm:order-last max-sm:basis-full">
+        <FolderGlyph className="mr-0.5 h-4 w-5 shrink-0" />
+        <button type="button" className={crumbCls(crumbs.length === 0 && !extra, 'root')} onClick={onRoot} {...crumbDrop?.(null)}>
+          {rootLabel}
+        </button>
         {crumbs.map((c, i) => (
           <span key={c.id} className="flex shrink-0 items-center gap-0.5">
             <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
-            {i === crumbs.length - 1 && !extra ? (
-              <span className="px-1.5 font-medium" aria-current="page">{c.name}</span>
-            ) : (
-              <button type="button" className="rounded px-1.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => onCrumb(c.id)}>
-                {c.name}
-              </button>
-            )}
+            <button type="button" aria-current={i === crumbs.length - 1 && !extra ? 'page' : undefined} className={crumbCls(i === crumbs.length - 1, c.id)} onClick={() => onCrumb(c.id)} {...crumbDrop?.(c.id)}>
+              {c.name}
+            </button>
           </span>
         ))}
         {extra && (
           <span className="flex shrink-0 items-center gap-0.5">
             <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
-            <span className="px-1.5 font-medium" aria-current="page">{extra}</span>
+            <span className="px-1.5" aria-current="page">
+              {extra}
+            </span>
           </span>
         )}
       </nav>
-      {onNewFolder && (
-        <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={onNewFolder} title={tr('Новая папка')}>
-          <FolderPlus />
-          <span className="max-xl:sr-only">{tr('Новая папка')}</span>
-        </Button>
-      )}
-      <div role="group" aria-label={tr('Вид')} className="flex shrink-0 rounded-md border p-0.5">
-        <Button type="button" size="icon" variant={view === 'icons' ? 'secondary' : 'ghost'} className="size-7" aria-pressed={view === 'icons'} aria-label={tr('Значки')} title={tr('Значки')} onClick={() => onView('icons')}>
-          <LayoutGrid />
-        </Button>
-        <Button type="button" size="icon" variant={view === 'table' ? 'secondary' : 'ghost'} className="size-7" aria-pressed={view === 'table'} aria-label={tr('Таблица')} title={tr('Таблица')} onClick={() => onView('table')}>
-          <List />
-        </Button>
+      <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none xl:w-80">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <input
+          type="search"
+          aria-label={tr('Поиск по названию, шифру и тексту документов')}
+          placeholder={searchLabel}
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && query && (e.stopPropagation(), onQuery(''))}
+          className="h-8 w-full rounded-md border bg-background pl-8 pr-7 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query && (
+          <button type="button" aria-label={tr('Очистить поиск')} className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onQuery('')}>
+            <X className="size-3.5" />
+          </button>
+        )}
       </div>
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------
-// Плитки
+// Кнопка ленты команд: значок, подпись (на узком экране — только значок)
 // ---------------------------------------------------------------------------
-interface TileEvents {
-  selected: boolean
-  onClick: (e: React.MouseEvent) => void
-  onOpen: () => void
-  onToggle: () => void
-}
+export const CommandButton = ({ icon: Icon, label, hint, wide, className, ...props }: React.ComponentProps<'button'> & { icon: LucideIcon; label: string; hint?: string; wide?: boolean }) => (
+  <Button type="button" variant="ghost" size="sm" aria-label={label} title={hint ?? label} className={cn('h-8 gap-1.5 px-2 font-normal', className)} {...props}>
+    <Icon />
+    {wide && <span className="max-2xl:sr-only">{label}</span>}
+  </Button>
+)
 
-const tileBase =
-  'group relative flex cursor-default select-none flex-col gap-1.5 rounded-lg border border-transparent p-2 text-left outline-none [-webkit-touch-callout:none] hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring aria-selected:border-primary/40 aria-selected:bg-primary/10'
-
-function tileKeys(e: React.KeyboardEvent, onOpen: () => void, onToggle: () => void) {
-  if (e.target !== e.currentTarget) return
-  if (e.key === 'Enter') {
-    e.preventDefault()
-    onOpen()
-  } else if (e.key === ' ') {
-    e.preventDefault()
-    onToggle()
-  }
-}
-
-function TileCheck({ selected, label, onToggle }: { selected: boolean; label: string; onToggle: () => void }) {
-  return (
-    <input
-      type="checkbox"
-      tabIndex={-1}
-      aria-label={label}
-      checked={selected}
-      onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
-      onChange={onToggle}
-      className={cn('absolute left-3 top-3 z-10 size-4 opacity-0 transition-opacity group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100', selected && 'opacity-100')}
-    />
-  )
-}
-
-export function FolderTile({ node, count, dropActive, dropProps, selected, onClick, onOpen, onToggle }: TileEvents & {
-  node: FolderNode
-  count: number
-  dropActive: boolean
-  dropProps: React.HTMLAttributes<HTMLDivElement>
-}) {
-  return (
-    <div
-      role="option"
-      aria-selected={selected}
-      tabIndex={0}
-      data-key={folderKey(node.id)}
-      title={node.name}
-      className={cn(tileBase, dropActive && 'border-signal bg-signal/20')}
-      onClick={onClick}
-      onDoubleClick={onOpen}
-      onKeyDown={(e) => tileKeys(e, onOpen, onToggle)}
-      {...dropProps}
-    >
-      <TileCheck selected={selected} label={tr('Выбрать папку: {{name}}', { name: node.name })} onToggle={onToggle} />
-      <div className="grid aspect-[4/3] w-full place-items-center">
-        <Folder className="size-16 fill-amber-300 text-amber-500 dark:fill-amber-400/70 dark:text-amber-400" strokeWidth={1.25} aria-hidden />
-      </div>
-      <span className="line-clamp-2 break-words text-center text-sm font-medium leading-snug">{node.name}</span>
-      <span className="text-center text-xs tabular-nums text-muted-foreground">{count > 0 ? tr('Документов: {{n}}', { n: count }) : tr('Пусто')}</span>
-    </div>
-  )
-}
-
-export function DocTile({ d, folderPath, canThumbs, draggable, onDragStart, selected, onClick, onOpen, onToggle }: TileEvents & {
-  d: DocumentRow
-  /** где лежит документ — показываем, когда видны документы из разных папок (поиск, фильтры) */
-  folderPath?: string
-  canThumbs: boolean
-  draggable: boolean
-  onDragStart: (e: React.DragEvent) => void
-}) {
-  const revision = d.current_version_id ? d.current_revision || `№${d.current_version_no}` : null
-  return (
-    <div
-      role="option"
-      aria-selected={selected}
-      tabIndex={0}
-      data-key={d.id}
-      title={d.code ? `${d.title}\n${d.code}` : d.title}
-      draggable={draggable}
-      onDragStart={onDragStart}
-      className={tileBase}
-      onClick={onClick}
-      onDoubleClick={onOpen}
-      onKeyDown={(e) => tileKeys(e, onOpen, onToggle)}
-    >
-      <TileCheck selected={selected} label={tr('Выбрать: {{title}}', { title: d.title })} onToggle={onToggle} />
-      <DocThumb d={d} canGenerate={canThumbs} peek={false} className="aspect-[4/3] w-full" badgeClassName="h-7 min-w-12 px-2 text-xs" />
-      <span className="line-clamp-2 break-words text-center text-sm font-medium leading-snug">{d.title}</span>
-      <span className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs text-muted-foreground">
-        {revision ? <span className="ident">{revision}</span> : <span>{tr('не выпущен')}</span>}
-        <span aria-hidden>·</span>
-        <span>{DOC_TYPE_LABELS[d.doc_type]}</span>
-      </span>
-      {folderPath && (
-        <span className="flex items-center justify-center gap-1 truncate text-center text-xs text-muted-foreground">
-          <Folder className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">{folderPath}</span>
-        </span>
-      )}
-      {d.ack_pending ? (
-        <span className="mx-auto inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
-          <BellRing className="size-3" aria-hidden />
-          {tr('Ознакомьтесь')}
-        </span>
-      ) : !d.current_version_id ? (
-        <span className="mx-auto rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{tr('Черновик')}</span>
-      ) : null}
-    </div>
-  )
-}
+export const CommandSep = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-border" />
 
 // ---------------------------------------------------------------------------
 // Удаление выбранного
@@ -261,7 +328,7 @@ export function DeleteItemsDialog({ docs, folders, skipped, busy, onConfirm, onC
         </DialogHeader>
         <DialogFooter>
           <Button variant="ghost" disabled={busy} onClick={onClose}>{tr('Отмена')}</Button>
-          <Button variant="destructive" disabled={busy} onClick={onConfirm}>
+          <Button variant="destructive" disabled={busy} onClick={onConfirm} autoFocus>
             {busy ? tr('Удаляем…') : tr('Удалить')}
           </Button>
         </DialogFooter>

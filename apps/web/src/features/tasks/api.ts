@@ -46,14 +46,41 @@ export const CATEGORY_STYLES: Record<StatusCategory, string> = {
   cancelled: 'bg-muted text-muted-foreground line-through',
 }
 
-export const TASK_SORTS = ['created', 'due', 'priority', 'status', 'key'] as const
+/** Быстрые виды, которые показываются вкладками; blocked/unassigned остаются для старых ссылок и сводки. */
+export const TASK_VIEW_TABS = ['open', 'mine', 'reported', 'overdue', 'done', 'all'] as const satisfies readonly TaskFilter[]
+
+export const TASK_SORTS = ['created', 'updated', 'due', 'start', 'priority', 'status', 'key', 'title'] as const
 export type TaskSort = (typeof TASK_SORTS)[number]
 export const TASK_SORT_LABELS: Record<TaskSort, string> = {
   created: tr('По дате создания'),
+  updated: tr('По последнему изменению'),
   due: tr('По сроку'),
+  start: tr('По дате начала'),
   priority: tr('По приоритету'),
   status: tr('По статусу'),
   key: tr('По номеру'),
+  title: tr('По названию'),
+}
+/** Направление по умолчанию: свежие и важные сверху, ближайшие сроки и номера — по возрастанию. */
+export const SORT_DEFAULT_DIR: Record<TaskSort, 'asc' | 'desc'> = {
+  created: 'desc',
+  updated: 'desc',
+  due: 'asc',
+  start: 'asc',
+  priority: 'desc',
+  status: 'asc',
+  key: 'asc',
+  title: 'asc',
+}
+
+export const DUE_FILTERS = ['overdue', 'today', 'week', 'month', 'none'] as const
+export type DueFilter = (typeof DUE_FILTERS)[number]
+export const DUE_FILTER_LABELS: Record<DueFilter, string> = {
+  overdue: tr('Просрочены'),
+  today: tr('Сегодня'),
+  week: tr('В ближайшие 7 дней'),
+  month: tr('В ближайшие 30 дней'),
+  none: tr('Без срока'),
 }
 
 export const TASK_GROUPS = ['none', 'status', 'assignee', 'discipline', 'location', 'priority'] as const
@@ -70,13 +97,39 @@ export const TASK_GROUP_LABELS: Record<TaskGroup, string> = {
 /** Параметры списка: всё, кроме группировки, влияет на запрос. Живут в URL. */
 export interface TaskListParams {
   filter: TaskFilter
-  discipline: string // 'any' | 'none' | uuid
+  discipline: string // 'any' | uuid и/или 'none' через запятую
   /** id выбранного направления и его потомков (считает вызывающий по дереву направлений) */
   disciplineIds?: string[]
   location: string // 'any' | 'none' | путь узла (K2.S1): задачи этого узла и всех вложенных
   sort: TaskSort
   dir: 'asc' | 'desc'
   tag?: string
+  /** Поиск по названию и номеру */
+  q?: string
+  /** id статусов */
+  statuses?: string[]
+  /** id исполнителей; 'none' — без исполнителя */
+  assignees?: string[]
+  reporters?: string[]
+  priorities?: string[]
+  types?: string[]
+  due?: DueFilter
+}
+
+/** Сколько строк списка грузим за раз; если пришло ровно столько — говорим, что показаны не все. */
+export const TASK_LIST_LIMIT = 500
+
+const ID_RE = /^[0-9a-f-]{36}$/i
+
+/** Текст поиска для or-фильтра PostgREST: без запятых, скобок и подстановочных знаков. */
+export function cleanSearch(q: string | undefined): string {
+  return (q ?? '').replace(/[,()*%\\"':]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+}
+
+function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00`)
+  d.setDate(d.getDate() + days)
+  return d.toLocaleDateString('sv')
 }
 
 /** Цвет дисциплины (имя из disciplines.color) → классы бейджа. Строки статичны, чтобы их видел Tailwind. */
@@ -91,7 +144,7 @@ export const DISCIPLINE_STYLES: Record<string, string> = {
 export const DEFAULT_DISCIPLINE_STYLE = 'bg-muted text-muted-foreground'
 
 const TASK_COLUMNS =
-  'id, key, number, type, title, description, workflow_id, status_id, status_category, priority, due_date, planned_start, need_by_date, estimate_hours, spent_hours, reporter_id, assignee_id, organization_id, discipline_id, location_id, location_path, tags, visibility, blocked_reason_code, blocked_comment, version, created_at, ' +
+  'id, key, number, type, title, description, workflow_id, status_id, status_category, priority, due_date, planned_start, need_by_date, estimate_hours, spent_hours, reporter_id, assignee_id, organization_id, discipline_id, location_id, location_path, tags, visibility, blocked_reason_code, blocked_comment, version, created_at, updated_at, ' +
   'status:workflow_statuses!status_id(id, name, category), ' +
   'assignee:users!assignee_id(id, full_name), reporter:users!reporter_id(id, full_name), organization:organizations(id, name), ' +
   'discipline:disciplines(id, code, name, color), parent_id'
@@ -121,10 +174,13 @@ export const tasksQuery = (projectId: string, params: TaskListParams, userId: st
     queryFn: async () => {
       let q = supabase.from('tasks').select(TASK_COLUMNS).eq('project_id', projectId).is('deleted_at', null)
       const open = '(done,cancelled)'
-      if (params.discipline === 'none') q = q.is('discipline_id', null)
-      else if (params.discipline !== 'any') {
-        // направление + все его поднаправления
-        q = q.in('discipline_id', params.disciplineIds?.length ? params.disciplineIds : [params.discipline])
+      if (params.discipline !== 'any') {
+        // выбранные направления + все их поднаправления; 'none' — задачи без направления
+        const withNone = params.discipline.split(',').includes('none')
+        const ids = (params.disciplineIds ?? []).filter((x) => ID_RE.test(x))
+        if (withNone && ids.length) q = q.or(`discipline_id.is.null,discipline_id.in.(${ids.join(',')})`)
+        else if (withNone) q = q.is('discipline_id', null)
+        else q = q.in('discipline_id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000'])
       }
       if (params.location === 'none') q = q.is('location_id', null)
       else if (params.location !== 'any' && /^[A-Z0-9_.]+$/.test(params.location)) {
@@ -132,6 +188,46 @@ export const tasksQuery = (projectId: string, params: TaskListParams, userId: st
         q = q.or(`location_path.eq.${params.location},location_path.like.${params.location}.*`)
       }
       if (params.tag) q = q.contains('tags', [params.tag])
+
+      const search = cleanSearch(params.q)
+      if (search) q = q.or(`title.ilike.*${search}*,key.ilike.*${search}*`)
+
+      const statuses = (params.statuses ?? []).filter((x) => ID_RE.test(x))
+      if (statuses.length) q = q.in('status_id', statuses)
+
+      const assignees = (params.assignees ?? []).filter((x) => ID_RE.test(x))
+      if (params.assignees?.includes('none')) {
+        q = assignees.length ? q.or(`assignee_id.is.null,assignee_id.in.(${assignees.join(',')})`) : q.is('assignee_id', null)
+      } else if (assignees.length) q = q.in('assignee_id', assignees)
+
+      const reporters = (params.reporters ?? []).filter((x) => ID_RE.test(x))
+      if (reporters.length) q = q.in('reporter_id', reporters)
+
+      const priorities = (params.priorities ?? []).filter((x) => x in PRIORITY_LABELS)
+      if (priorities.length) q = q.in('priority', priorities)
+
+      const types = (params.types ?? []).filter((x) => x in TASK_TYPE_LABELS)
+      if (types.length) q = q.in('type', types)
+
+      const today = todayISO()
+      switch (params.due) {
+        case 'overdue':
+          q = q.lt('due_date', today).not('status_category', 'in', open)
+          break
+        case 'today':
+          q = q.eq('due_date', today)
+          break
+        case 'week':
+          q = q.gte('due_date', today).lte('due_date', addDays(today, 6))
+          break
+        case 'month':
+          q = q.gte('due_date', today).lte('due_date', addDays(today, 29))
+          break
+        case 'none':
+          q = q.is('due_date', null)
+          break
+      }
+
       switch (params.filter) {
         case 'open':
           q = q.not('status_category', 'in', open)
@@ -170,12 +266,76 @@ export const tasksQuery = (projectId: string, params: TaskListParams, userId: st
         case 'key':
           q = q.order('number', { ascending: asc })
           break
+        case 'updated':
+          q = q.order('updated_at', { ascending: asc })
+          break
+        case 'start':
+          q = q.order('planned_start', { ascending: asc, nullsFirst: false }).order('due_date', { ascending: true, nullsFirst: false })
+          break
+        case 'title':
+          q = q.order('title', { ascending: asc })
+          break
         default:
           q = q.order('created_at', { ascending: asc })
       }
-      const { data, error } = await q.order('number', { ascending: false }).limit(500)
+      const { data, error } = await q.order('number', { ascending: false }).limit(TASK_LIST_LIMIT)
       if (error) throw error
       return withSubtaskInfo(data as unknown as BaseTaskRow[])
+    },
+  })
+
+export interface TaskSummary {
+  open: number
+  mine: number
+  overdue: number
+  blocked: number
+  unassigned: number
+}
+
+/** Сводка по открытым задачам проекта для строки над списком — не зависит от фильтров. */
+export const taskSummaryQuery = (projectId: string, userId: string) =>
+  queryOptions({
+    queryKey: ['tasks', projectId, 'summary', userId],
+    queryFn: async (): Promise<TaskSummary> => {
+      const base = () =>
+        supabase
+          .from('tasks')
+          .select('id', { count: 'exact', head: true })
+          .eq('project_id', projectId)
+          .is('deleted_at', null)
+          .not('status_category', 'in', '(done,cancelled)')
+      const results = await Promise.all([
+        base(),
+        base().eq('assignee_id', userId),
+        base().lt('due_date', todayISO()),
+        base().eq('status_category', 'blocked'),
+        base().is('assignee_id', null),
+      ])
+      const [open, mine, overdue, blocked, unassigned] = results.map((r) => {
+        if (r.error) throw r.error
+        return r.count ?? 0
+      })
+      return { open: open!, mine: mine!, overdue: overdue!, blocked: blocked!, unassigned: unassigned! }
+    },
+  })
+
+/** Все теги задач проекта — для фильтра «Тег» и подсказок в карточке. */
+export const projectTagsQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ['tasks', projectId, 'tags'],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('tags')
+        .eq('project_id', projectId)
+        .is('deleted_at', null)
+        .not('tags', 'eq', '{}')
+        .limit(1000)
+      if (error) throw error
+      const counts = new Map<string, number>()
+      for (const r of data) for (const t of r.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1)
+      return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, n]) => ({ tag, n }))
     },
   })
 
@@ -297,6 +457,7 @@ interface BaseTaskRow {
   blocked_comment: string | null
   version: number
   created_at: string
+  updated_at: string
   status: { id: string; name: string; category: StatusCategory } | null
   assignee: { id: string; full_name: string } | null
   reporter: { id: string; full_name: string } | null

@@ -14,11 +14,14 @@ export function AttachmentsSection({
   projectId,
   canAdd,
   canManage,
+  compact = false,
 }: {
   entity: EntityRef
   projectId: string
   canAdd: boolean
   canManage: boolean
+  /** Пустой раздел — одной строкой, без большой зоны «перетащите сюда» (перетаскивание всё равно работает) */
+  compact?: boolean
 }) {
   const { tenantId, session } = useAuth()
   const queryClient = useQueryClient()
@@ -97,7 +100,7 @@ export function AttachmentsSection({
         )}
       </div>
 
-      {list.length === 0 && (
+      {list.length === 0 && !compact && (
         <p className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">{tr('Перетащите файлы сюда или нажмите «Загрузить». Фото сжимаются на устройстве.')}</p>
       )}
 

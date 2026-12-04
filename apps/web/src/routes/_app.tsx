@@ -42,6 +42,8 @@ function AppLayout() {
   const fullBleed = /^\/projects\/[^/]+\/boards\/?$/.test(pathname)
   // Почта на десктопе — приложение во весь экран под верхней панелью (папки · письма · письмо), без полей
   const app = pathname === '/mail'
+  // Документы — окно проводника от края до края, без полей (снизу на телефоне остаётся место под нижнее меню)
+  const explorer = /^\/projects\/[^/]+\/documents\/?$/.test(pathname)
 
   // Ctrl + \ — свернуть или развернуть боковую панель
   useEffect(() => {
@@ -64,8 +66,9 @@ function AppLayout() {
       <main
         className={cn(
           'mx-auto w-full px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6 print:!max-w-none print:!p-0',
-          fullBleed || app ? 'max-w-none' : 'max-w-[80rem]',
+          fullBleed || app || explorer ? 'max-w-none' : 'max-w-[80rem]',
           app && 'lg:!p-0',
+          explorer && '!px-0 !pt-0 lg:!pb-0',
         )}
       >
         <Outlet />

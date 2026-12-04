@@ -7,7 +7,8 @@ import { useAuth } from '@/features/auth/auth-provider'
 import { setWatching, watchQuery } from '@/features/notifications/api'
 
 /** «Следить» / «Вы следите»: подписка на изменения и комментарии объекта. */
-export function WatchButton({ entity }: { entity: { type: string; id: string } }) {
+/** compact — на телефоне только значок (подпись остаётся для экранного диктора). */
+export function WatchButton({ entity, compact = false }: { entity: { type: string; id: string }; compact?: boolean }) {
   const { session } = useAuth()
   const uid = session!.user.id
   const queryClient = useQueryClient()
@@ -29,7 +30,7 @@ export function WatchButton({ entity }: { entity: { type: string; id: string } }
       title={watching ? tr('Нажмите, чтобы перестать следить') : tr('Получать уведомления об изменениях и комментариях')}
       onClick={() => toggle.mutate()}
     >
-      {watching ? <BellRing /> : <Bell />} {watching ? tr('Вы следите') : tr('Следить')}
+      {watching ? <BellRing /> : <Bell />} <span className={compact ? 'max-sm:sr-only' : undefined}>{watching ? tr('Вы следите') : tr('Следить')}</span>
     </Button>
   )
 }

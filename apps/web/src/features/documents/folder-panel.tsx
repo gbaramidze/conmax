@@ -1,21 +1,22 @@
 import { tr } from '@/lib/tr'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, Folder, FolderInput, FolderOpen, FolderPlus, Layers, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, Folder, FolderInput, FolderOpen, FolderPlus, Layers, type LucideIcon, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/features/auth/auth-provider'
 import type { DocumentRow } from '@/features/documents/api'
+import { FolderGlyph } from '@/features/documents/explorer'
+import { cn } from '@/lib/utils'
 import {
   buildFolderTree,
   createFolder,
   deleteFolder,
-  DRAG_TYPE,
   folderErrorText,
-  moveDocuments,
   moveFolder,
   renameFolder,
   subtreeIds,
@@ -23,7 +24,8 @@ import {
   type FolderRow,
 } from '@/features/documents/folders-api'
 
-export type FolderSelection = 'all' | 'root' | string
+/** 'all' — корень (папки верхнего уровня и документы без папки), 'flat' — все документы проекта списком, иначе id папки */
+export type FolderSelection = 'all' | 'flat' | string
 
 // ---------------------------------------------------------------------------
 // Небольшие диалоги
@@ -203,14 +205,14 @@ export function FolderDialogs({ projectId, folders, dlg, onClose, onCreated, onD
 }
 
 // ---------------------------------------------------------------------------
-// Панель папок
+// Область навигации: дерево папок, как слева в проводнике
 // ---------------------------------------------------------------------------
 
 /**
- * Дерево папок проекта: выбор, создание, переименование, перенос, удаление, а также перетаскивание документов в папку.
- * «Все документы» — плоский список целиком; «Без папки» — то, что лежит в корне.
+ * «Все документы» — плоский список всего проекта; «Документы» — корень: папки верхнего уровня и документы без папки.
+ * Папку можно открыть, переименовать, перенести и удалить правой кнопкой; на папку можно бросить документы, папки и файлы с компьютера.
  */
-export function FolderPanel({ projectId, folders, docs, selected, onSelect, canEdit, canPublish }: {
+export function FolderPanel({ projectId, folders, docs, selected, onSelect, canEdit, canPublish, dropTarget, dropOn, onDragFolder }: {
   projectId: string
   folders: FolderRow[]
   docs: DocumentRow[]
@@ -218,13 +220,15 @@ export function FolderPanel({ projectId, folders, docs, selected, onSelect, canE
   onSelect: (s: FolderSelection) => void
   canEdit: boolean
   canPublish: boolean
+  /** обработчики «бросить сюда» от страницы; ключ подсветки — `tree:<id>` */
+  dropTarget: (key: string, folderId: string | null) => React.HTMLAttributes<HTMLElement>
+  dropOn: string | null
+  onDragFolder?: (e: React.DragEvent, node: FolderNode) => void
 }) {
-  const queryClient = useQueryClient()
   const { session } = useAuth()
   const uid = session?.user.id
   const { roots, byId } = useMemo(() => buildFolderTree(folders), [folders])
   const [dlg, setDlg] = useState<Dlg>(null)
-  const [dropOn, setDropOn] = useState<string | null>(null)
 
   const storeKey = `doc-folders-open:${projectId}`
   const [open, setOpen] = useState<Set<string>>(() => {
@@ -248,11 +252,10 @@ export function FolderPanel({ projectId, folders, docs, selected, onSelect, canE
       return next
     })
 
-  // выбранная папка всегда раскрыта вместе с предками
+  // путь к выбранной папке всегда раскрыт
   const expanded = useMemo(() => {
     const s = new Set(open)
-    if (selected !== 'all' && selected !== 'root') s.add(selected)
-    let cur = selected !== 'all' && selected !== 'root' ? byId.get(selected) : undefined
+    let cur = selected !== 'all' && selected !== 'flat' ? byId.get(selected) : undefined
     while (cur?.parent_id) {
       s.add(cur.parent_id)
       cur = byId.get(cur.parent_id)
@@ -266,126 +269,107 @@ export function FolderPanel({ projectId, folders, docs, selected, onSelect, canE
     return m
   }, [docs])
   const total = (n: FolderNode): number => (direct.get(n.id) ?? 0) + n.children.reduce((s, c) => s + total(c), 0)
-  const rootCount = docs.filter((d) => !d.folder_id).length
 
-  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['document-folders', projectId] }), queryClient.invalidateQueries({ queryKey: ['documents', projectId] })])
-  const run = useMutation({
-    mutationFn: async (job: () => Promise<unknown>) => job(),
-    onSuccess: async () => {
-      await refresh()
-      setDlg(null)
-    },
-    onError: (e) => toast.error(folderErrorText(e, tr('Не удалось сохранить. Попробуйте ещё раз.'))),
-  })
+  const row = 'group flex h-7 items-center gap-1 rounded-sm pr-1 text-sm'
+  const pick = (active: boolean, key: string) =>
+    cn(active ? 'bg-sky-500/20 hover:bg-sky-500/25' : 'hover:bg-sky-500/10', dropOn === key && 'bg-sky-500/25 ring-1 ring-inset ring-sky-500')
 
-  function drop(e: React.DragEvent, folderId: string | null) {
-    e.preventDefault()
-    setDropOn(null)
-    const raw = e.dataTransfer.getData(DRAG_TYPE)
-    if (!raw || !canEdit) return
-    const ids = JSON.parse(raw) as string[]
-    run.mutate(async () => {
-      const n = await moveDocuments(ids, folderId)
-      const name = folderId ? (byId.get(folderId)?.name ?? tr('папку')) : tr('корень')
-      toast.success(n === ids.length ? tr('Перенесено в «{{name}}»: {{n}}', { name, n }) : tr('Перенесено: {{n}} из {{length}} (остальные вы менять не вправе)', { n, length: ids.length }))
-    })
-  }
-  const dropProps = (key: string, folderId: string | null) =>
-    canEdit
-      ? {
-          onDragOver: (e: React.DragEvent) => {
-            if (e.dataTransfer.types.includes(DRAG_TYPE)) {
-              e.preventDefault()
-              setDropOn(key)
-            }
-          },
-          onDragLeave: () => setDropOn((cur) => (cur === key ? null : cur)),
-          onDrop: (e: React.DragEvent) => drop(e, folderId),
-        }
-      : {}
-
-  const row = 'group flex min-h-8 items-center gap-1 rounded-md pr-1 text-sm'
-  const pick = (active: boolean) => `${active ? 'bg-secondary font-medium' : 'hover:bg-muted/60'}`
-
-  function renderNode(n: FolderNode) {
+  function renderNode(n: FolderNode, depth: number) {
     const isOpen = expanded.has(n.id)
     const active = selected === n.id
     const canDelete = canPublish || n.created_by === uid
+    const key = `tree:${n.id}`
+    const actions = canEdit && (
+      <>
+        <MenuItemX onSelect={() => setDlg({ type: 'create', parent: n.id })} icon={FolderPlus} label={tr('Новая подпапка')} />
+        <MenuItemX onSelect={() => setDlg({ type: 'rename', node: n })} icon={Pencil} label={tr('Переименовать')} />
+        <MenuItemX onSelect={() => setDlg({ type: 'move', node: n })} icon={FolderInput} label={tr('Переместить в…')} />
+        {canDelete && <MenuItemX onSelect={() => setDlg({ type: 'delete', node: n })} icon={Trash2} label={tr('Удалить папку')} destructive />}
+      </>
+    )
     return (
-      <li key={n.id}>
-        <div className={`${row} ${pick(active)} ${dropOn === n.id ? 'bg-signal/30 ring-1 ring-signal' : ''}`} {...dropProps(n.id, n.id)}>
-          <button
-            type="button"
-            aria-label={isOpen ? tr('Свернуть') : tr('Развернуть')}
-            aria-expanded={n.children.length > 0 ? isOpen : undefined}
-            className={`grid size-6 shrink-0 place-items-center rounded hover:bg-muted ${n.children.length === 0 ? 'invisible' : ''}`}
-            style={{ marginLeft: n.depth * 14 }}
-            onClick={() => toggle(n.id)}
-          >
-            {isOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-          </button>
-          <button type="button" aria-current={active ? 'true' : undefined} onClick={() => onSelect(n.id)} className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {isOpen && n.children.length > 0 ? <FolderOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden /> : <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
-            <span className="truncate">{n.name}</span>
-            <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{total(n) || ''}</span>
-          </button>
-          {canEdit && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" aria-label={tr('Действия с папкой «{{name}}»', { name: n.name })} className="grid size-7 shrink-0 place-items-center rounded opacity-0 outline-none hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 max-lg:opacity-100">
-                  <MoreHorizontal className="size-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem onSelect={() => setDlg({ type: 'create', parent: n.id })}>
-                  <FolderPlus />{tr('Новая подпапка')}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setDlg({ type: 'rename', node: n })}>
-                  <Pencil />{tr('Переименовать')}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setDlg({ type: 'move', node: n })}>
-                  <FolderInput />{tr('Переместить в…')}</DropdownMenuItem>
-                {canDelete && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => setDlg({ type: 'delete', node: n })}>
-                      <Trash2 />{tr('Удалить папку')}</DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-        {isOpen && n.children.length > 0 && <ul>{n.children.map(renderNode)}</ul>}
+      <li key={n.id} role="treeitem" aria-expanded={n.children.length > 0 ? isOpen : undefined} aria-selected={active}>
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <div className={cn(row, pick(active, key))} {...dropTarget(key, n.id)}>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={isOpen ? tr('Свернуть') : tr('Развернуть')}
+                className={cn('grid size-5 shrink-0 place-items-center rounded-sm text-muted-foreground hover:text-foreground', n.children.length === 0 && 'invisible')}
+                style={{ marginLeft: depth * 14 }}
+                onClick={() => toggle(n.id)}
+              >
+                {isOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+              </button>
+              <button
+                type="button"
+                aria-current={active ? 'true' : undefined}
+                draggable={canEdit && !!onDragFolder}
+                onDragStart={(e) => onDragFolder?.(e, n)}
+                onClick={() => onSelect(n.id)}
+                onDoubleClick={() => n.children.length > 0 && toggle(n.id)}
+                className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <FolderGlyph full={total(n) > 0 || n.children.length > 0} className="h-4 w-5 shrink-0" />
+                <span className="truncate">{n.name}</span>
+              </button>
+              {canEdit && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" aria-label={tr('Действия с папкой «{{name}}»', { name: n.name })} className="grid size-6 shrink-0 place-items-center rounded-sm opacity-0 outline-none hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100">
+                      <MoreHorizontal className="size-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <MenuKind.Provider value="dropdown">{actions}</MenuKind.Provider>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+          </ContextMenuTrigger>
+          <ContextMenuContent className="w-52">
+            <ContextMenuItem onSelect={() => onSelect(n.id)}>
+              <FolderOpen />
+              <span className="font-semibold">{tr('Открыть')}</span>
+            </ContextMenuItem>
+            {canEdit && <ContextMenuSeparator />}
+            <MenuKind.Provider value="context">{actions}</MenuKind.Provider>
+          </ContextMenuContent>
+        </ContextMenu>
+        {isOpen && n.children.length > 0 && <ul role="group">{n.children.map((c) => renderNode(c, depth + 1))}</ul>}
       </li>
     )
   }
 
   return (
-    <nav aria-label={tr('Папки документов')} className="flex flex-col gap-1 rounded-lg border bg-card p-2 shadow-soft">
-      <div className="flex items-center justify-between px-1.5 py-1">
-        <h2 className="text-sm font-semibold">{tr('Папки')}</h2>
-        {canEdit && (
-          <Button type="button" size="icon" variant="ghost" className="size-7" aria-label={tr('Новая папка')} title={tr('Новая папка')} onClick={() => setDlg({ type: 'create', parent: selected !== 'all' && selected !== 'root' ? selected : null })}>
-            <FolderPlus />
-          </Button>
-        )}
-      </div>
-
-      <ul className="flex flex-col gap-0.5">
-        <li>
-          <button type="button" aria-current={selected === 'all' ? 'true' : undefined} onClick={() => onSelect('all')} className={`${row} ${pick(selected === 'all')} w-full px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
-            <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    <nav aria-label={tr('Папки документов')} className="flex w-56 shrink-0 flex-col overflow-y-auto border-r bg-card py-1.5 pl-1.5 pr-1 max-lg:hidden 2xl:w-64">
+      <ul role="tree" aria-label={tr('Папки')} className="flex flex-col">
+        <li role="treeitem" aria-selected={selected === 'flat'}>
+          <button type="button" aria-current={selected === 'flat' ? 'true' : undefined} onClick={() => onSelect('flat')} className={cn(row, pick(selected === 'flat', 'flat'), 'w-full pl-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring')}>
+            <Layers className="size-4 shrink-0 text-sky-600" aria-hidden />
             <span className="truncate">{tr('Все документы')}</span>
             <span className="ml-auto text-xs tabular-nums text-muted-foreground">{docs.length}</span>
           </button>
         </li>
-        <li {...dropProps('root', null)}>
-          <button type="button" aria-current={selected === 'root' ? 'true' : undefined} onClick={() => onSelect('root')} className={`${row} ${pick(selected === 'root')} ${dropOn === 'root' ? 'bg-signal/30 ring-1 ring-signal' : ''} w-full px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
-            <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="truncate">{tr('Без папки')}</span>
-            <span className="ml-auto text-xs tabular-nums text-muted-foreground">{rootCount || ''}</span>
-          </button>
+        <li aria-hidden className="mx-1.5 my-1.5 h-px bg-border" />
+        <li role="treeitem" aria-expanded aria-selected={selected === 'all'}>
+          <div className={cn(row, pick(selected === 'all', 'tree:root'))} {...dropTarget('tree:root', null)}>
+            <span className="grid size-5 shrink-0 place-items-center text-muted-foreground">
+              <ChevronDown className="size-3.5" />
+            </span>
+            <button type="button" aria-current={selected === 'all' ? 'true' : undefined} onClick={() => onSelect('all')} className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <FolderGlyph full className="h-4 w-5 shrink-0" />
+              <span className="truncate">{tr('Документы')}</span>
+            </button>
+            {canEdit && (
+              <button type="button" aria-label={tr('Новая папка')} title={tr('Новая папка')} onClick={() => setDlg({ type: 'create', parent: null })} className="grid size-6 shrink-0 place-items-center rounded-sm opacity-0 outline-none hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100">
+                <FolderPlus className="size-4" />
+              </button>
+            )}
+          </div>
+          <ul role="group">{roots.map((r) => renderNode(r, 1))}</ul>
         </li>
-        {roots.map(renderNode)}
       </ul>
 
       {folders.length === 0 && (
@@ -404,5 +388,21 @@ export function FolderPanel({ projectId, folders, docs, selected, onSelect, canE
         onDeleted={(node) => selected === node.id && onSelect(node.parent_id ?? 'all')}
       />
     </nav>
+  )
+}
+
+/** Один и тот же пункт и в правом клике, и в меню «…» */
+const MenuKind = createContext<'context' | 'dropdown'>('dropdown')
+function MenuItemX({ onSelect, icon: Icon, label, destructive }: { onSelect: () => void; icon: LucideIcon; label: string; destructive?: boolean }) {
+  const kind = useContext(MenuKind)
+  const Item = kind === 'context' ? ContextMenuItem : DropdownMenuItem
+  return (
+    <>
+      {destructive && (kind === 'context' ? <ContextMenuSeparator /> : <DropdownMenuSeparator />)}
+      <Item onSelect={onSelect} variant={destructive ? 'destructive' : undefined}>
+        <Icon />
+        {label}
+      </Item>
+    </>
   )
 }

@@ -1,0 +1,71 @@
+4392~~By last change~~ბოლო ცვლილებით
+4394~~By start date~~დაწყების თარიღით
+4398~~By title~~დასახელებით
+4399~~Overdue~~ვადაგადაცილებული
+4400~~In the next 7 days~~უახლოეს 7 დღეში
+4401~~In the next 30 days~~უახლოეს 30 დღეში
+4461~~Find…~~ძებნა…
+4462~~Showing the first {{n}}. Refine your search.~~ნაჩვენებია პირველი {{n}}. დააზუსტეთ ძებნა.
+4463~~overdue by {{n}} d~~ვადაგადაცილებულია {{n}} დღით
+4464~~just now~~ახლახან
+4465~~{{n}} min ago~~{{n}} წთ-ის წინ
+4466~~{{n}} h ago~~{{n}} სთ-ის წინ
+4467~~yesterday~~გუშინ
+4469~~Me ({{name}})~~მე ({{name}})
+4470~~No location~~ადგილის გარეშე
+4472~~Tag~~ტეგი
+4473~~Title or number~~დასახელება ან ნომერი
+4474~~Search tasks by title or number~~დავალებების ძებნა დასახელებით ან ნომრით
+4475~~More filters~~მეტი ფილტრი
+4476~~Search: “{{q}}”~~ძებნა: „{{q}}“
+4477~~Active filters~~აქტიური ფილტრები
+4478~~Remove filter “{{name}}”~~ფილტრის მოხსნა „{{name}}“
+4479~~Reset all~~ყველაფრის გასუფთავება
+4491~~{{key}}: status “{{status}}”~~{{key}}: სტატუსი „{{status}}“
+4492~~Status: {{name}}. Change status~~სტატუსი: {{name}}. სტატუსის შეცვლა
+4493~~Move task to~~დავალების გადაყვანა
+4513~~Could not copy.~~კოპირება ვერ მოხერხდა.
+4514~~Copy number~~ნომრის კოპირება
+4515~~Number {{key}} copied~~ნომერი {{key}} დაკოპირდა
+4517~~More actions~~სხვა მოქმედებები
+4519~~Copy link~~ბმულის კოპირება
+4520~~Copied~~დაკოპირდა
+4521~~Copy number and title~~ნომრისა და დასახელების კოპირება
+4522~~Open on a separate page~~ცალკე გვერდზე გახსნა
+4523~~Delete task~~დავალების წაშლა
+4525~~Task properties~~დავალების თვისებები
+4526~~Name, organization or role~~სახელი, ორგანიზაცია ან როლი
+4527~~Assign…~~დანიშვნა…
+4528~~Not set~~არ არის მითითებული
+4530~~Not set~~არ არის მითითებული
+4531~~Room name or code~~სათავსის დასახელება ან კოდი
+4532~~A punch item must have a location.~~შენიშვნას ადგილი აუცილებლად უნდა ჰქონდეს.
+4533~~Choose…~~არჩევა…
+4536~~Updated~~შეიცვალა
+4537~~Duration~~ხანგრძლივობა
+4539~~Remove tag {{tag}}~~ტეგის მოხსნა {{tag}}
+4540~~another tag~~კიდევ ტეგი
+4541~~add a tag~~ტეგის დამატება
+4542~~Add a tag~~ტეგის დამატება
+4547~~Used of the estimate~~შეფასებიდან დახარჯული
+4548~~{{n}}% of estimate~~შეფასების {{n}}%
+6195~~Quick task views~~დავალებების სწრაფი ხედები
+6200~~Filters and sorting~~ფილტრები და დახარისხება
+6201~~Showing the first {{n}} tasks — refine the filters~~ნაჩვენებია პირველი {{n}} დავალება — დააზუსტეთ ფილტრები
+6202~~Tasks found: {{n}}~~ნაპოვნია დავალება: {{n}}
+6203~~Could not load tasks. Check your connection.~~დავალებები ვერ ჩაიტვირთა. შეამოწმეთ კავშირი.
+6204~~Choose which tasks to show and in what order.~~აირჩიეთ, რომელი დავალებები და რა თანმიმდევრობით გამოჩნდეს.
+6205~~Show tasks: {{n}}~~დავალებების ჩვენება: {{n}}
+6206~~overdue: {{n}}~~ვადაგადაცილებული: {{n}}
+6207~~blocked: {{n}}~~დაბლოკილი: {{n}}
+6208~~unassigned: {{n}}~~შემსრულებლის გარეშე: {{n}}
+6209~~Need attention:~~ყურადღებას საჭიროებს:
+6210~~No tasks match these conditions~~ამ პირობებით დავალებები არ არის
+6211~~No open tasks yet~~ღია დავალებები ჯერ არ არის
+6212~~Try removing some filters or switch to the “All” tab.~~სცადეთ ზოგიერთი ფილტრის მოხსნა ან გადადით ჩანართზე „ყველა“.
+6213~~Create the first task: set an assignee and a due date — they will get a notification.~~შექმენით პირველი დავალება: მიუთითეთ შემსრულებელი და ვადა — ის შეტყობინებას მიიღებს.
+6216~~Board by status~~დაფა სტატუსების მიხედვით
+6219~~Sort~~დახარისხება
+6223~~Group~~დაჯგუფება
+6224~~Table columns~~ცხრილის სვეტები
+6225~~Extra columns~~დამატებითი სვეტები

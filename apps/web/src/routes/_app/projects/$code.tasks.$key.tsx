@@ -39,7 +39,7 @@ function TaskSheet() {
   return (
     <Sheet open onOpenChange={(open) => !open && close()}>
       {/* Широкая панель: поля стоят справа от содержимого; на узком экране панель на всю ширину */}
-      <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-3xl data-[side=right]:lg:max-w-4xl data-[side=right]:xl:max-w-5xl">
+      <SheetContent onOpenAutoFocus={(e) => (e.preventDefault(), (e.currentTarget as HTMLElement).focus())} tabIndex={-1} className="w-full overflow-y-auto outline-none data-[side=right]:w-full data-[side=right]:sm:max-w-3xl data-[side=right]:lg:max-w-4xl data-[side=right]:xl:max-w-5xl">
         <SheetHeader>
           <SheetTitle className="sr-only">{task.key}</SheetTitle>
           <SheetDescription className="sr-only">{tr('Карточка задачи')}{' '}{task.key}</SheetDescription>
