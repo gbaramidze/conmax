@@ -6089,13 +6089,13 @@ isOneToOne: false
                   ]
                 },"work_items": {
                   Row: {
-                    "activity_id": string | null,"contractor_org_id": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"discipline_id": string | null,"id": string,"location_id": string,"location_path": string,"name": string,"planned_finish": string | null,"planned_qty": number,"planned_start": string | null,"project_id": string,"status": string,"tenant_id": string,"unit": string,"updated_at": string,"updated_by": string | null,"version": number,"weight": number | null
+                    "activity_id": string | null,"contractor_org_id": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"discipline_id": string | null,"id": string,"import_key": string | null,"location_id": string,"location_path": string,"name": string,"planned_finish": string | null,"planned_qty": number,"planned_start": string | null,"project_id": string,"section": string | null,"status": string,"tenant_id": string,"unit": string,"updated_at": string,"updated_by": string | null,"version": number,"weight": number | null
                   }
                   Insert: {
-                    "activity_id"?: string | null,"contractor_org_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"discipline_id"?: string | null,"id"?: string,"location_id": string,"location_path": string,"name": string,"planned_finish"?: string | null,"planned_qty": number,"planned_start"?: string | null,"project_id": string,"status"?: string,"tenant_id": string,"unit": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"weight"?: number | null
+                    "activity_id"?: string | null,"contractor_org_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"discipline_id"?: string | null,"id"?: string,"import_key"?: string | null,"location_id": string,"location_path": string,"name": string,"planned_finish"?: string | null,"planned_qty": number,"planned_start"?: string | null,"project_id": string,"section"?: string | null,"status"?: string,"tenant_id": string,"unit": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"weight"?: number | null
                   }
                   Update: {
-                    "activity_id"?: string | null,"contractor_org_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"discipline_id"?: string | null,"id"?: string,"location_id"?: string,"location_path"?: string,"name"?: string,"planned_finish"?: string | null,"planned_qty"?: number,"planned_start"?: string | null,"project_id"?: string,"status"?: string,"tenant_id"?: string,"unit"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"weight"?: number | null
+                    "activity_id"?: string | null,"contractor_org_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"discipline_id"?: string | null,"id"?: string,"import_key"?: string | null,"location_id"?: string,"location_path"?: string,"name"?: string,"planned_finish"?: string | null,"planned_qty"?: number,"planned_start"?: string | null,"project_id"?: string,"section"?: string | null,"status"?: string,"tenant_id"?: string,"unit"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"weight"?: number | null
                   }
                   Relationships: [
                     {
@@ -6345,7 +6345,7 @@ isOneToOne: false
                   ]
                 },"work_items_progress": {
                   Row: {
-                    "activity_id": string | null,"check_id": string | null,"check_independent": boolean | null,"check_reported_qty": number | null,"check_resolution": string | null,"check_verdict": string | null,"checked_at": string | null,"contractor_org_id": string | null,"created_at": string | null,"created_by": string | null,"deleted_at": string | null,"discipline_id": string | null,"done_qty": number | null,"id": string | null,"location_id": string | null,"location_path": string | null,"name": string | null,"observed_qty": number | null,"pending_qty": number | null,"planned_finish": string | null,"planned_qty": number | null,"planned_start": string | null,"project_id": string | null,"status": string | null,"tenant_id": string | null,"unit": string | null,"updated_at": string | null,"updated_by": string | null,"verification": string | null,"verified_qty": number | null,"version": number | null,"weight": number | null
+                    "activity_id": string | null,"check_id": string | null,"check_independent": boolean | null,"check_reported_qty": number | null,"check_resolution": string | null,"check_verdict": string | null,"checked_at": string | null,"contractor_org_id": string | null,"created_at": string | null,"created_by": string | null,"deleted_at": string | null,"discipline_id": string | null,"done_qty": number | null,"id": string | null,"import_key": string | null,"location_id": string | null,"location_path": string | null,"name": string | null,"observed_qty": number | null,"pending_qty": number | null,"planned_finish": string | null,"planned_qty": number | null,"planned_start": string | null,"project_id": string | null,"section": string | null,"status": string | null,"tenant_id": string | null,"unit": string | null,"updated_at": string | null,"updated_by": string | null,"verification": string | null,"verified_qty": number | null,"version": number | null,"weight": number | null
                   }
                   Relationships: [
                     {
@@ -6911,6 +6911,9 @@ isOneToOne: false
                            },
 "import_budget_lookahead":
 { Args: { "p_payload": Json,"p_version": string }; Returns: Json
+                           },
+"import_floor_sheet":
+{ Args: { "p_dry_run"?: boolean,"p_options"?: Json,"p_project": string,"p_rows": Json }; Returns: Json
                            },
 "import_work_items":
 { Args: { "p_dry_run"?: boolean,"p_project": string,"p_rows": Json }; Returns: Json

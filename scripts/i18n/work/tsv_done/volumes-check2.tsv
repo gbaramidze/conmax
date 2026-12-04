@@ -1,0 +1,17 @@
+4642~~items~~პოზიცია
+4725~~…and {{n}} more — the full list is in the Excel export, sheet “Check”.~~…და კიდევ {{n}} — სრული სია Excel-ის ექსპორტშია, ფურცელზე „შემოწმება“.
+4729~~By section~~განყოფილებების მიხედვით
+4736~~No section~~განყოფილების გარეშე
+4739~~Average completion~~საშუალო შესრულება
+4750~~What to check~~რა უნდა შემოწმდეს
+4751~~Items from “What needs attention” with details. Every item where more was done than planned is on the “Over plan” sheet.~~პუნქტები ბლოკიდან „რას სჭირდება ყურადღება“ დეტალებით. ყველა პოზიცია, სადაც გეგმაზე მეტია შესრულებული, — ფურცელზე „გეგმაზე მეტი“.
+4752~~Over plan~~გეგმაზე მეტი
+4761~~{{place}} as a whole~~{{place}} მთლიანად
+4765~~{{n}} items in the plan, none has any progress — check whether the work has started and whether the contractor filled it in~~გეგმაში {{n}} პოზიციაა, არცერთზე ფაქტი არ არის — შეამოწმეთ, დაიწყო თუ არა სამუშაო და შეავსო თუ არა ის კონტრაქტორმა
+4767~~{{pct}} complete: {{done}} of {{n}} items done, {{started}} in progress~~შესრულებულია {{pct}}: მზადაა {{done}} პოზიცია {{n}}-დან, მიმდინარეა {{started}}
+4771~~building-wide~~მთელ შენობაზე
+4772~~floor {{f}}~~სართული {{f}}
+4773~~floors {{f}}~~სართულები {{f}}
+4774~~{{where}}: plan {{plan}} {{unit}}, done {{done}} {{unit}} (+{{over}} %)~~{{where}}: გეგმა {{plan}} {{unit}}, შესრულებულია {{done}} {{unit}} (+{{over}} %)
+4775~~{{where}}: plan {{plan}} {{unit}} per floor, done {{list}} (up to +{{over}} %)~~{{where}}: გეგმა {{plan}} {{unit}} სართულზე, შესრულებულია {{list}} (+{{over}} %-მდე)
+4778~~Details ({{n}})~~დეტალურად ({{n}})

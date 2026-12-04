@@ -2,6 +2,8 @@ import { tr } from '@/lib/tr'
 import { currentLocale } from '@/lib/i18n'
 import { queryOptions } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { fetchAll } from '@/lib/fetch-all'
+import type { FloorImportRow } from '@/features/volumes/floor-sheet'
 
 // ---------------------------------------------------------------------------
 // План объёмов
@@ -17,6 +19,8 @@ export interface WorkItemRow {
   unit: string
   planned_qty: number
   weight: number | null
+  /** Раздел из сводки подрядчика (группа работ, например «MEP First Fix») */
+  section: string | null
   status: 'active' | 'cancelled'
   done_qty: number
   pending_qty: number
@@ -26,11 +30,16 @@ export interface WorkItemRow {
   checked_at: string | null
 }
 
+export const NO_SECTION = '__none__'
+
+/** Раздел позиции для обзора и фильтра: раздел из сводки подрядчика, иначе направление. */
+export const groupKeyOf = (i: WorkItemRow, disciplineName: (id: string | null) => string | null) => i.section ?? disciplineName(i.discipline_id) ?? NO_SECTION
+
 export type Verification = 'unchecked' | 'verified' | 'disputed' | 'accepted'
 export type Verdict = 'match' | 'minor' | 'major'
 
 const ITEM_COLUMNS =
-  'id, project_id, location_id, location_path, discipline_id, contractor_org_id, name, unit, planned_qty, weight, status, done_qty, pending_qty, verified_qty, verification, checked_at'
+  'id, project_id, location_id, location_path, discipline_id, contractor_org_id, name, unit, planned_qty, weight, section, status, done_qty, pending_qty, verified_qty, verification, checked_at'
 
 function toWorkItem(r: WorkItemRow): WorkItemRow {
   return {
@@ -47,15 +56,37 @@ export const workItemsQuery = (projectId: string) =>
   queryOptions({
     queryKey: ['work-items', projectId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('work_items_progress')
-        .select(ITEM_COLUMNS)
-        .eq('project_id', projectId)
-        .order('location_path')
-        .order('name')
-        .limit(3000)
-      if (error) throw error
-      return (data as unknown as WorkItemRow[]).map(toWorkItem)
+      // сервер отдаёт не больше 1000 строк за запрос, а сводка подрядчика даёт 1 500+ позиций — читаем страницами
+      const rows = await fetchAll<WorkItemRow>((from, to) =>
+        supabase
+          .from('work_items_progress')
+          .select(ITEM_COLUMNS)
+          .eq('project_id', projectId)
+          .order('location_path')
+          .order('name')
+          .order('id')
+          .range(from, to),
+      )
+      return rows.map(toWorkItem)
+    },
+  })
+
+/** Принятый факт по датам — для графика динамики и даты «по состоянию на». */
+export const progressHistoryQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ['work-items', projectId, 'history'],
+    queryFn: async () => {
+      const rows = await fetchAll<{ work_item_id: string; entry_date: string; qty: number }>((from, to) =>
+        supabase
+          .from('work_progress')
+          .select('work_item_id, entry_date, qty')
+          .eq('project_id', projectId)
+          .not('approved_at', 'is', null)
+          .order('entry_date')
+          .order('id')
+          .range(from, to),
+      )
+      return rows.map((r) => ({ ...r, qty: Number(r.qty) }))
     },
   })
 
@@ -242,6 +273,40 @@ export async function importWorkItems(projectId: string, rows: ImportRow[], dryR
 }
 
 // ---------------------------------------------------------------------------
+// Импорт сводки «работы × этажи» (разбор файла — floor-sheet.ts)
+// ---------------------------------------------------------------------------
+export interface FloorImportReport {
+  total: number
+  errors: { row: number; message: string }[]
+  created: number
+  updated: number
+  unchanged: number
+  fact_added: number
+  fact_lower: number
+  fact_lowered: number
+  lower: { location: string; name: string; current: number; file: number }[]
+  pending_approval: boolean
+  dry_run: boolean
+}
+
+export async function importFloorSheet(
+  projectId: string,
+  rows: FloorImportRow[],
+  options: { fact_date: string; contractor_id: string | null; lower_fact: 'keep' | 'correct' },
+  dryRun: boolean,
+): Promise<FloorImportReport> {
+  const payload = rows.map(({ location_id, key, section, name, unit, plan, done, discipline_id }) => ({ location_id, key, section, name, unit, plan, done, discipline_id }))
+  const { data, error } = await supabase.rpc('import_floor_sheet', {
+    p_project: projectId,
+    p_rows: payload as never,
+    p_options: options as never,
+    p_dry_run: dryRun,
+  })
+  if (error) throw error
+  return data as unknown as FloorImportReport
+}
+
+// ---------------------------------------------------------------------------
 // Обходы
 // ---------------------------------------------------------------------------
 export interface WalkRow {
@@ -305,16 +370,19 @@ export const expectedItemsQuery = (projectId: string, locationPath: string, kind
   queryOptions({
     queryKey: ['walk-expected', projectId, locationPath, kind],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('work_items_progress')
-        .select(ITEM_COLUMNS)
-        .eq('project_id', projectId)
-        .eq('status', 'active')
-        .or(`location_path.eq.${locationPath},location_path.like.${locationPath}.*`)
-        .order('location_path')
-        .order('name')
-      if (error) throw error
-      return (data as unknown as WorkItemRow[])
+      const rows = await fetchAll<WorkItemRow>((from, to) =>
+        supabase
+          .from('work_items_progress')
+          .select(ITEM_COLUMNS)
+          .eq('project_id', projectId)
+          .eq('status', 'active')
+          .or(`location_path.eq.${locationPath},location_path.like.${locationPath}.*`)
+          .order('location_path')
+          .order('name')
+          .order('id')
+          .range(from, to),
+      )
+      return rows
         .map(toWorkItem)
         .filter((r) => (kind === 'check' ? r.done_qty + r.pending_qty > 0 : r.done_qty + r.pending_qty < r.planned_qty))
     },

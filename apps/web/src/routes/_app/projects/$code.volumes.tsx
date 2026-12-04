@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { CheckCircle2, Download, FileSpreadsheet, Layers, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -27,6 +27,8 @@ import {
   cancelWorkItem,
   createWorkItem,
   formatQty,
+  groupKeyOf,
+  NO_SECTION,
   importWorkItems,
   updateWorkItem,
   workItemDates,
@@ -43,6 +45,9 @@ import {
   type WorkItemRow,
 } from '@/features/volumes/api'
 import { VerificationBadge } from '@/features/volumes/badges'
+import { FloorImportDialog } from '@/features/volumes/floor-import'
+import { VolumesSummary } from '@/features/volumes/summary'
+import { detectFloorSheets, readWorkbook, type FloorSheet } from '@/features/volumes/floor-sheet'
 
 // Паттерн «Список / Index»: план объёмов и выполнение по местам и подрядчикам
 export const Route = createFileRoute('/_app/projects/$code/volumes')({
@@ -52,6 +57,8 @@ export const Route = createFileRoute('/_app/projects/$code/volumes')({
     disc: z.string().optional(),
     contractor: z.string().optional(),
     v: z.enum(['unchecked', 'verified', 'disputed', 'accepted']).optional(),
+    sec: z.string().optional(),
+    view: z.enum(['overview', 'list']).optional(),
   }),
   loader: async ({ context: { queryClient }, params }) => {
     const project = await queryClient.ensureQueryData(projectByCodeQuery(params.code))
@@ -126,6 +133,12 @@ function VolumesPage() {
   const [contractorFilter, setContractorFilter] = useState(search.contractor ?? ALL)
   const [disciplineFilter, setDisciplineFilter] = useState(search.disc ?? ALL)
   const [verificationFilter, setVerificationFilter] = useState<string>(search.v ?? ALL)
+  const [sectionFilter, setSectionFilter] = useState(search.sec ?? ALL)
+  const disciplineName = useCallback((id: string | null) => (id ? (disciplines.get(id)?.name ?? null) : null), [disciplines])
+  const sectionKeys = useMemo(() => [...new Set(items.filter((i) => i.status === 'active').map((i) => groupKeyOf(i, disciplineName)))], [items, disciplineName])
+  const hasSections = items.some((i) => i.section)
+  // обзор открывается первым, когда план загружен сводкой по разделам; иначе — как раньше, список
+  const [view, setView] = useState<'overview' | 'list'>(search.view ?? (hasSections ? 'overview' : 'list'))
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<WorkItemRow | null>(null)
   const [bulk, setBulk] = useState(false)
@@ -155,9 +168,10 @@ function VolumesPage() {
           (locationFilter === ALL || i.location_path === locationFilter || i.location_path.startsWith(locationFilter + '.')) &&
           (contractorFilter === ALL || (contractorFilter === 'none' ? !i.contractor_org_id : i.contractor_org_id === contractorFilter)) &&
           (!disciplineIds || (i.discipline_id !== null && disciplineIds.has(i.discipline_id))) &&
-          (verificationFilter === ALL || i.verification === verificationFilter),
+          (verificationFilter === ALL || i.verification === verificationFilter) &&
+          (sectionFilter === ALL || groupKeyOf(i, disciplineName) === sectionFilter),
       ),
-    [items, locationFilter, contractorFilter, disciplineIds, verificationFilter],
+    [items, locationFilter, contractorFilter, disciplineIds, verificationFilter, sectionFilter, disciplineName],
   )
   const completed = visible.filter((i) => i.done_qty >= i.planned_qty).length
 
@@ -259,6 +273,44 @@ function VolumesPage() {
         </section>
       )}
 
+      {items.length > 0 && (
+        <div role="group" aria-label={tr('Вид')} className="flex gap-2">
+          {(
+            [
+              ['overview', tr('Обзор')],
+              ['list', tr('Список позиций')],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+              className={`min-h-9 rounded-full border px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === v ? 'border-foreground bg-muted font-medium' : 'text-muted-foreground'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {view === 'overview' && items.length > 0 ? (
+        <VolumesSummary
+          project={{ id: p.id, code: p.code, name: p.name }}
+          items={items}
+          locations={locations}
+          disciplineName={disciplineName}
+          onOpen={({ loc, section }) => {
+            setLocationFilter(loc ?? ALL)
+            setSectionFilter(section ?? ALL)
+            setContractorFilter(ALL)
+            setDisciplineFilter(ALL)
+            setVerificationFilter(ALL)
+            setView('list')
+          }}
+        />
+      ) : (
+      <>
       <div className="flex flex-wrap items-center gap-2">
         <Select value={locationFilter} onValueChange={setLocationFilter}>
           <SelectTrigger size="sm" aria-label={tr('Место')} className="w-full sm:w-56">
@@ -306,6 +358,21 @@ function VolumesPage() {
             ))}
           </SelectContent>
         </Select>
+        {hasSections && (
+          <Select value={sectionFilter} onValueChange={setSectionFilter}>
+            <SelectTrigger size="sm" aria-label={tr('Раздел')} className="w-full sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-80">
+              <SelectItem value={ALL}>{tr('Все разделы')}</SelectItem>
+              {sectionKeys.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {k === NO_SECTION ? tr('Без раздела') : k}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {showVerification && (
           <Select value={verificationFilter} onValueChange={setVerificationFilter}>
             <SelectTrigger size="sm" aria-label={tr('Проверка')} className="w-full sm:w-48">
@@ -381,7 +448,10 @@ function VolumesPage() {
                       <TableCell className="ident text-muted-foreground" title={locationLabel(i.location_path, locations)}>
                         {i.location_path}
                       </TableCell>
-                      <TableCell className="whitespace-normal font-medium">{i.name}</TableCell>
+                      <TableCell className="whitespace-normal font-medium">
+                        {i.name}
+                        {i.section && <span className="block text-xs font-normal text-muted-foreground">{i.section}</span>}
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{orgName.get(i.contractor_org_id ?? '') ?? '—'}</TableCell>
                       <TableCell>
                         {d ? (
@@ -416,6 +486,8 @@ function VolumesPage() {
           </div>
         </>
       )}
+      </>
+      )}
 
       <p className="text-sm text-muted-foreground">{tr('Нужно внести факт? Откройте')}{' '}
         <Link to="/projects/$code/walk" params={{ code }} className="font-medium text-foreground underline underline-offset-4">{tr('обход')}</Link>
@@ -425,7 +497,16 @@ function VolumesPage() {
       {bulk && <BulkItemDialog projectId={p.id} onClose={() => setBulk(false)} onDone={refresh} />}
       {adding && <AddItemDialog projectId={p.id} onClose={() => setAdding(false)} onDone={refresh} />}
       {editing && <AddItemDialog projectId={p.id} item={editing} locationName={locationLabel(editing.location_path, locations)} onClose={() => setEditing(null)} onDone={refresh} />}
-      {importing && <ImportDialog projectId={p.id} onClose={() => setImporting(false)} onDone={refresh} />}
+      {importing && (
+        <ImportDialog
+          projectId={p.id}
+          onClose={() => setImporting(false)}
+          onDone={async () => {
+            await refresh()
+            setView('overview')
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -625,6 +706,7 @@ function ImportDialog({ projectId, onClose, onDone }: { projectId: string; onClo
   const [report, setReport] = useState<ImportReport | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [floorSheet, setFloorSheet] = useState<{ fileName: string; sheets: FloorSheet[] } | null>(null)
 
   async function onFile(file: File | undefined) {
     if (!file) return
@@ -633,7 +715,15 @@ function ImportDialog({ projectId, onClose, onDone }: { projectId: string; onClo
     setRows(null)
     setBusy(true)
     try {
-      const { rows: parsed, missing } = rowsFromTable(await readTable(file))
+      let table: unknown[][]
+      if (/\.xlsx$/i.test(file.name)) {
+        const book = await readWorkbook(file)
+        // сводка подрядчика «работы × этажи» — отдельный мастер, который раскладывает файл по этажам сам
+        const floorSheets = detectFloorSheets(book)
+        if (floorSheets.length > 0) return setFloorSheet({ fileName: file.name, sheets: floorSheets })
+        table = book[0]?.data ?? []
+      } else table = await readTable(file)
+      const { rows: parsed, missing } = rowsFromTable(table)
       if (missing.length > 0) return setFileError(tr('В файле нет колонок: {{v1}}. Скачайте шаблон и заполните его.', { v1: missing.join(', ') }))
       if (parsed.length === 0) return setFileError(tr('В файле нет строк с данными.'))
       if (parsed.length > 2000) return setFileError(tr('Не больше 2000 строк за раз.'))
@@ -668,12 +758,14 @@ function ImportDialog({ projectId, onClose, onDone }: { projectId: string; onClo
 
   const hasErrors = (report?.errors.length ?? 0) > 0
 
+  if (floorSheet) return <FloorImportDialog projectId={projectId} fileName={floorSheet.fileName} sheets={floorSheet.sheets} onClose={onClose} onDone={onDone} />
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{tr('Импорт плана объёмов')}</DialogTitle>
-          <DialogDescription>{tr('Таблица с колонками: Место (например K1.S1.F05), Направление (код), Подрядчик (название), Работа, Ед. изм., Объём и необязательный Вес (стоимость или трудоёмкость).')}</DialogDescription>
+          <DialogDescription>{tr('Таблица с колонками: Место (например K1.S1.F05), Направление (код), Подрядчик (название), Работа, Ед. изм., Объём и необязательный Вес (стоимость или трудоёмкость).')}{' '}{tr('Сводку подрядчика «работы × этажи» тоже можно выбрать как есть: она сама разложится по этажам, а непонятное спросит.')}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-3">

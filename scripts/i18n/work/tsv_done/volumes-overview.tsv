@@ -1,0 +1,67 @@
+4642~~No progress yet — the chart will appear after the first summary or walkthrough.~~ფაქტი ჯერ არ არის — გრაფიკი გამოჩნდება პირველი შეჯამების ან შემოვლის შემდეგ.
+4643~~+{{d}} pp to {{date}}~~+{{d}} პ.პ. {{date}}-მდე
+4644~~Progress over time: {{list}}~~შესრულების დინამიკა: {{list}}
+4645~~Only one point so far — the line will appear after the next summary or walkthrough.~~ჯერ მხოლოდ ერთი წერტილია — ხაზი გამოჩნდება შემდეგი შეჯამების ან შემოვლის შემდეგ.
+4646~~Items done: {{done}} of {{n}}, in progress: {{started}}~~მზადაა პოზიციები: {{done}} / {{n}}, მიმდინარე: {{started}}
+4647~~Click to see the types of work~~დააჭირეთ სამუშაოების სახეების სანახავად
+4648~~{{d}} of {{n}} places done~~მზადაა {{d}} ადგილი {{n}}-დან
+4649~~Open the section's items~~განყოფილების პოზიციების გახსნა
+4650~~Building-wide works~~მთელი შენობის სამუშაოები
+4713~~Work progress report~~სამუშაოების შესრულების ანგარიში
+4714~~Progress as of {{date}}~~ფაქტი {{date}}-ის მდგომარეობით
+4715~~No progress yet~~ფაქტი ჯერ არ არის
+4716~~report generated {{date}}~~ანგარიში შედგენილია {{date}}
+4717~~average across items~~საშუალოდ პოზიციების მიხედვით
+4718~~Items done~~მზა პოზიციები
+4719~~in progress {{a}}, not started {{b}}~~მიმდინარე {{a}}, დაუწყებელი {{b}}
+4720~~Floors done~~მზა სართულები
+4721~~Latest progress~~ბოლო ფაქტი
+4722~~+{{d}} pp since {{date}}~~+{{d}} პ.პ. {{date}}-დან
+4723~~What needs attention~~რას სჭირდება ყურადღება
+4724~~Progress over time~~შესრულების დინამიკა
+4725~~Only one summary so far ({{date}}: {{pct}}) — the trend will appear after the next one.~~ჯერ მხოლოდ ერთი შეჯამებაა ({{date}}: {{pct}}) — დინამიკა გამოჩნდება შემდეგის შემდეგ.
+4726~~No progress yet.~~ფაქტი ჯერ არ არის.
+4728~~Sections × floors, % complete~~განყოფილებები × სართულები, შესრულების %
+4729~~Colour shows percent complete: grey — not started, dark green — done. A dot — no such work on this floor.~~ფერი აჩვენებს შესრულების პროცენტს: ნაცრისფერი — დაუწყებელი, მუქი მწვანე — მზადაა. წერტილი — ამ სართულზე ასეთი სამუშაო არ არის.
+4730~~Types of work by section~~სამუშაოების სახეები განყოფილებების მიხედვით
+4732~~Places done~~მზა ადგილები
+4733~~page {{i}} of {{n}}~~გვ. {{i}} / {{n}}
+4735~~Indicator~~მაჩვენებელი
+4736~~Value~~მნიშვნელობა
+4738~~Floors fully done~~სრულად მზა სართულები
+4739~~Floors in progress~~მიმდინარე სართულები
+4740~~Floors not started~~დაუწყებელი სართულები
+4741~~Items~~პოზიციები
+4743~~Done (quantity)~~შესრულებული (მოცულობა)
+4744~~Places~~ადგილები
+4745~~Places in progress~~მიმდინარე ადგილები
+4746~~Total plan~~გეგმა სულ
+4747~~Total done~~შესრულებული სულ
+4748~~Progress date~~ფაქტის თარიღი
+4749~~Sections × floors~~განყოფილებები × სართულები
+4750~~Types of work~~სამუშაოების სახეები
+4751~~Progress by floor~~ფაქტი სართულების მიხედვით
+4752~~All items~~ყველა პოზიცია
+4756~~Progress hasn't been updated for {{days}} days (last — {{date}}). Upload a fresh summary or do a walkthrough.~~ფაქტი არ განახლებულა {{days}} დღე (ბოლო — {{date}}). ატვირთეთ ახალი შეჯამება ან ჩაატარეთ შემოვლა.
+4757~~No progress yet: nothing in the plan is marked as done.~~ფაქტი ჯერ არ არის: გეგმაში არაფერია მონიშნული შესრულებულად.
+4758~~Sections not started: {{list}}.~~დაუწყებელი განყოფილებები: {{list}}.
+4759~~Floors lagging behind: {{list}} — well below the average ({{avg}}).~~ჩამორჩენილი სართულები: {{list}} — საშუალოზე ({{avg}}) შესამჩნევად დაბლა.
+4760~~{{n}} items have more done than planned — check that the plan is right.~~{{n}} პოზიციაზე შესრულებულია გეგმაზე მეტი — შეამოწმეთ, სწორია თუ არა გეგმა.
+4761~~The best-progressing section is “{{name}}” — {{pct}}.~~ყველაზე კარგად მიდის განყოფილება „{{name}}“ — {{pct}}.
+4762~~Floors fully done: {{n}}.~~სრულად მზა სართულები: {{n}}.
+4763~~{{pct}} of the plan is done: of {{total}} items, {{done}} are done, {{started}} in progress, {{none}} not started.~~გეგმის {{pct}} შესრულებულია: {{total}} პოზიციიდან მზადაა {{done}}, მიმდინარეა {{started}}, დაუწყებელია {{none}}.
+4764~~As of {{date}}~~{{date}}-ის მდგომარეობით
+4765~~A report with charts and tables for printing and sending~~ანგარიში გრაფიკებითა და ცხრილებით — დასაბეჭდად და გასაგზავნად
+4766~~Preparing…~~მზადდება…
+4767~~PDF report~~PDF ანგარიში
+4768~~Summary, sections × floors, types of work and all items — on separate sheets~~შეჯამება, განყოფილებები × სართულები, სამუშაოების სახეები და ყველა პოზიცია — ცალკე ფურცლებზე
+4769~~average across all plan items~~საშუალოდ გეგმის ყველა პოზიციით
+4770~~Plan items: {{n}}~~გეგმის პოზიციები: {{n}}
+4771~~Fully done~~სრულად მზადაა
+4772~~Not started~~დაუწყებელი
+4773~~first summary — the next ones will be compared with it~~პირველი შეჯამება — შემდეგებს მას შევადარებთ
+4774~~no progress yet~~ფაქტი ჯერ არ არის
+4775~~Overall percent on the dates when progress was entered~~საერთო პროცენტი იმ თარიღებით, როცა ფაქტი შეიტანეს
+4776~~Building by floor~~შენობა სართულების მიხედვით
+4777~~Bottom to top; click a floor to see its items~~ქვემოდან ზემოთ; დააჭირეთ სართულს მისი პოზიციების სანახავად
+4778~~Click a section to open its types of work: how much of the plan is done and on how many places it's finished~~დააჭირეთ განყოფილებას — გაიხსნება სამუშაოების სახეები: გეგმიდან რამდენია შესრულებული და რამდენ ადგილზეა მზად
