@@ -1,31 +1,78 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useRouterState } from '@tanstack/react-router'
-import { Building2, ChevronRight, Contact, Home, LayoutGrid, Lock, Mail, MessageCircle, ShieldCheck, ShoppingCart, Sun, UsersRound } from 'lucide-react'
+import { Building2, ChevronDown, Contact, LayoutGrid, Lock, Mail, MessageCircle, ShieldCheck, ShoppingCart, Sun, UsersRound, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/features/auth/auth-provider'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BrandMark } from '@/components/app-shell/brand'
 import { chatUnreadQuery } from '@/features/chat/api'
 import { mailAccountQuery, mailUnreadQuery } from '@/features/mail/api'
 import { myTenantPermissionsQuery } from '@/features/people/org-api'
 import { BadgeCount } from '@/features/notifications/bell'
-import { myPermissionsQuery, projectsQuery } from '@/features/projects/api'
+import { myPermissionsQuery, projectByCodeQuery, projectsQuery } from '@/features/projects/api'
 import { NavLink } from '@/components/app-shell/nav-link'
 import { visibleNav, type NavGroup } from '@/components/app-shell/project-nav'
+import { ProjectCode, ProjectSwitcher } from '@/components/app-shell/project-switcher'
+import { byRecent, useRecentProjects } from '@/components/app-shell/recent-projects'
 import { moduleDef } from '@/features/projects/modules'
+import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
 
-// Строка раздела: 36 px, иконка приглушена и загорается при наведении; активный раздел — жёлтая полоска слева,
+// Строка раздела: 32 px, иконка приглушена и загорается при наведении; активный раздел — жёлтая полоска слева,
 // мягкая жёлтая подложка и жёлтая иконка
 const item =
-  'group/item relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm text-sidebar-muted outline-none transition-colors duration-150 motion-reduce:transition-none ' +
+  'group/item relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm text-sidebar-muted outline-none transition-colors duration-150 motion-reduce:transition-none ' +
   'hover:bg-white/[0.045] hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring ' +
-  '[&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-sidebar-muted [&>svg]:transition-colors hover:[&>svg]:text-sidebar-foreground ' +
+  '[&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-muted [&>svg]:transition-colors hover:[&>svg]:text-sidebar-foreground ' +
   'data-[status=active]:bg-sidebar-primary/[0.11] data-[status=active]:font-medium data-[status=active]:text-sidebar-accent-foreground data-[status=active]:[&>svg]:text-sidebar-primary ' +
-  "data-[status=active]:before:absolute data-[status=active]:before:inset-y-2 data-[status=active]:before:-left-px data-[status=active]:before:w-[3px] data-[status=active]:before:rounded-full data-[status=active]:before:bg-sidebar-primary data-[status=active]:before:content-['']"
+  "data-[status=active]:before:absolute data-[status=active]:before:inset-y-1.5 data-[status=active]:before:-left-px data-[status=active]:before:w-[3px] data-[status=active]:before:rounded-full data-[status=active]:before:bg-sidebar-primary data-[status=active]:before:content-['']"
 
-/** Тонкий разделитель между группами разделов: список будет расти, группы не дают ему слиться. */
-const Gap = () => <li role="separator" aria-hidden className="mx-2 my-1.5 h-px bg-sidebar-border" />
+// В узкой полосе — квадратная кнопка с иконкой, название — во всплывающей подсказке
+const railItem = 'mx-auto size-10 justify-center gap-0 px-0 [&>svg]:size-[18px]'
+
+/** Тонкий разделитель между группами разделов. */
+const Gap = () => <li role="separator" aria-hidden className="mx-2 my-2 h-px bg-sidebar-border" />
+
+/** Строка меню: иконка, название и, если нужно, счётчик непрочитанного. */
+function Row({
+  to,
+  params,
+  search,
+  exact,
+  icon: Icon,
+  label,
+  badge = 0,
+  rail,
+}: {
+  to: string
+  params?: Record<string, string>
+  search?: Record<string, unknown>
+  exact?: boolean
+  icon: LucideIcon
+  label: string
+  badge?: number
+  rail: boolean
+}) {
+  return (
+    <li className="flex">
+      <NavLink
+        to={to}
+        params={params}
+        search={search}
+        activeOptions={exact ? { exact: true } : undefined}
+        title={rail ? label : undefined}
+        className={cn(item, rail ? railItem : 'w-full')}
+      >
+        <Icon aria-hidden />
+        <span className={rail ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{label}</span>
+        <BadgeCount
+          value={badge}
+          className={rail ? 'absolute -right-1 -top-1 min-w-4 px-1 text-[10px] leading-4 ring-2 ring-sidebar' : 'min-w-4 px-1 text-[11px] leading-4'}
+        />
+      </NavLink>
+    </li>
+  )
+}
 
 const COLLAPSED_KEY = 'sidebar-collapsed-modules'
 
@@ -56,71 +103,117 @@ function useCollapsedModules() {
   return { collapsed, toggle }
 }
 
-/**
- * Модуль в боковой панели: заголовок с иконкой модуля сворачивает и разворачивает его разделы, разделы — под ним
- * с отступом. Модуль, в котором открыта страница, всегда развёрнут, чтобы текущий раздел был виден.
- */
-function ModuleGroup({ group, code, store }: { group: NavGroup; code: string; store: ReturnType<typeof useCollapsedModules> }) {
-  const { t } = useTranslation()
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const m = moduleDef(group.module!)
-  const hasActive = group.items.some((it) => {
-    const href = it.to.replace('$code', code)
-    return pathname === href || pathname.startsWith(`${href}/`)
-  })
-  const open = hasActive || !store.collapsed.has(group.id)
-  const listId = `sidebar-module-${group.id}`
-
+/** Заголовок группы: мелкая подпись, по нажатию сворачивает и разворачивает группу. */
+function Section({
+  id,
+  icon: Icon,
+  label,
+  open,
+  locked,
+  onToggle,
+  badge = 0,
+  children,
+}: {
+  id: string
+  icon?: LucideIcon
+  label: string
+  open: boolean
+  /** группа с открытой страницей не сворачивается */
+  locked?: boolean
+  onToggle: () => void
+  badge?: number
+  children: ReactNode
+}) {
   return (
-    <li className="mt-1 flex flex-col">
+    <li className="mt-3 flex flex-col first:mt-0">
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => !hasActive && store.toggle(group.id)}
-        title={hasActive ? t(m.label) : undefined}
+        aria-controls={id}
+        onClick={() => !locked && onToggle()}
         className={cn(
-          'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] font-medium leading-tight text-sidebar-foreground/90 outline-none transition-colors hover:bg-white/[0.045] focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-          hasActive && 'cursor-default',
+          'group/section flex h-6 w-full items-center gap-2 rounded-md px-2.5 text-left text-[11px] font-semibold tracking-wide text-sidebar-muted/75 outline-none transition-colors hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          locked && 'cursor-default',
         )}
       >
-        <span
+        {Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {!open && <BadgeCount value={badge} className="min-w-4 px-1 text-[11px] leading-4" />}
+        <ChevronDown
           className={cn(
-            'grid size-6 shrink-0 place-items-center rounded-md ring-1 ring-inset',
-            hasActive ? 'bg-sidebar-primary/15 text-sidebar-primary ring-sidebar-primary/25' : 'bg-white/[0.04] text-sidebar-muted ring-white/[0.06]',
+            'size-3.5 shrink-0 transition-[transform,opacity] duration-150 motion-reduce:transition-none',
+            !open && '-rotate-90',
+            locked ? 'opacity-0' : 'opacity-0 group-hover/section:opacity-100 group-focus-visible/section:opacity-100',
+            !open && !locked && 'opacity-100',
           )}
-        >
-          <m.icon className="size-3.5" aria-hidden />
-        </span>
-        <span className="line-clamp-2 min-w-0 flex-1 break-words">{t(m.label)}</span>
-        <ChevronRight className={cn('size-3.5 shrink-0 text-sidebar-muted transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-90', hasActive && 'opacity-40')} aria-hidden />
+          aria-hidden
+        />
       </button>
       {open && (
-        <ul id={listId} className="ml-[1.1875rem] mt-0.5 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
-          {group.items.map((it) => (
-            <li key={it.id}>
-              <NavLink to={it.to} params={{ code }} search={it.search} className={item}>
-                <it.icon className="size-4" /> {t(it.label)}
-              </NavLink>
-            </li>
-          ))}
+        <ul id={id} className="flex flex-col gap-px">
+          {children}
         </ul>
       )}
     </li>
   )
 }
 
+/** Разделы открытого проекта: основа, модули (каждый можно свернуть), структура и настройки. */
+function ProjectSections({ code, groups, rail }: { code: string; groups: NavGroup[]; rail: boolean }) {
+  const { t } = useTranslation()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const store = useCollapsedModules()
+  const row = (it: NavGroup['items'][number]) => (
+    <Row key={it.id} to={it.to} params={{ code }} search={it.search} icon={it.icon} label={t(it.label)} rail={rail} />
+  )
+
+  return (
+    <>
+      <Row to="/projects/$code" params={{ code }} exact icon={LayoutGrid} label={t('overview')} rail={rail} />
+      {groups.map((g) => {
+        if (!g.module || rail)
+          return (
+            <Fragment key={g.id}>
+              {(g.id !== 'work' || rail) && <Gap />}
+              {g.items.map(row)}
+            </Fragment>
+          )
+        const m = moduleDef(g.module)
+        const hasActive = g.items.some((it) => {
+          const href = it.to.replace('$code', code)
+          return pathname === href || pathname.startsWith(`${href}/`)
+        })
+        return (
+          <Section
+            key={g.id}
+            id={`sidebar-module-${g.id}`}
+            icon={m.icon}
+            label={t(m.label)}
+            open={hasActive || !store.collapsed.has(g.id)}
+            locked={hasActive}
+            onToggle={() => store.toggle(g.id)}
+          >
+            {g.items.map(row)}
+          </Section>
+        )
+      })}
+    </>
+  )
+}
+
 /**
- * Боковая панель на десктопе (от 1024 px): вся навигация — «Мой день», проекты и разделы открытого проекта.
- * Компактная: строки по 32 px, разделы собраны в группы. Поиск, создание, уведомления и профиль — в верхней панели.
+ * Боковая панель на десктопе (от 1024 px). Сверху — переключатель проекта, под ним «Мой день», чат и почта (всегда под
+ * рукой), затем разделы открытого проекта одним плоским списком, внизу — разделы компании. Вне проекта вместо разделов —
+ * недавние проекты. Свёрнутая (Ctrl + \) — узкая полоса с иконками и подсказками.
  */
-export function Sidebar({ hidden = false }: { hidden?: boolean }) {
+export function Sidebar({ rail = false }: { rail?: boolean }) {
   const { t } = useTranslation()
   const { data: projects } = useQuery(projectsQuery)
   const { code } = useParams({ strict: false }) as { code?: string }
-  const collapsedModules = useCollapsedModules()
   const { isExternal } = useAuth()
-  const openProject = (projects ?? []).find((p) => p.code === code)
+  const recent = useRecentProjects(code)
+  // модули — доступные этому человеку (закрытые для него модули не показываем)
+  const { data: openProject } = useQuery({ ...projectByCodeQuery(code ?? ''), enabled: !!code })
   const { data: perms } = useQuery({ ...myPermissionsQuery(openProject?.id), enabled: !!openProject })
   const { data: chatUnread } = useQuery(chatUnreadQuery)
   const { data: tenantPerms } = useQuery(myTenantPermissionsQuery)
@@ -128,146 +221,121 @@ export function Sidebar({ hidden = false }: { hidden?: boolean }) {
   const { data: mailAccount } = useQuery({ ...mailAccountQuery, enabled: canMail })
   const { data: mailUnread } = useQuery(mailUnreadQuery(canMail && !!mailAccount))
 
-  // «Общее и личное» (мой день, чат, почта, люди…) сворачивается само, когда открыт проект, и раскрывается вне проекта.
+  // «Компания» сворачивается сама, когда открыт проект, и раскрывается вне проекта.
   // Вручную можно открыть или закрыть в любой момент — до следующего входа в проект или выхода из него.
   const inProject = !!code
-  const [generalOpen, setGeneralOpen] = useState(!inProject)
+  const [companyOpen, setCompanyOpen] = useState(!inProject)
   const [wasInProject, setWasInProject] = useState(inProject)
   if (wasInProject !== inProject) {
     setWasInProject(inProject)
-    setGeneralOpen(!inProject)
+    setCompanyOpen(!inProject)
   }
-  const unreadTotal = (chatUnread ?? 0) + (canMail ? (mailUnread ?? 0) : 0)
+
+  const company = [
+    { to: '/people', icon: Contact, label: t('people'), show: true },
+    { to: '/staff', icon: UsersRound, label: t('staff'), show: !isExternal },
+    { to: '/procurement', icon: ShoppingCart, label: t('procurement'), show: !isExternal },
+    { to: '/roles', icon: ShieldCheck, label: t('roles'), show: !!tenantPerms?.includes('admin.roles') },
+  ].filter((c) => c.show)
+  const companyRows = company.map((c) => <Row key={c.to} to={c.to} search={{}} icon={c.icon} label={c.label} rail={rail} />)
+
+  const RECENT_SHOWN = 6
+  const projectList = byRecent(projects ?? [], recent)
+
+  // открытый раздел всегда виден: после перехода список докручивается до него
+  const navRef = useRef<HTMLElement>(null)
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  useEffect(() => {
+    const id = requestAnimationFrame(() => navRef.current?.querySelector('[data-status="active"]')?.scrollIntoView({ block: 'nearest' }))
+    return () => cancelAnimationFrame(id)
+  }, [pathname, rail, perms])
+
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground print:!hidden',
+        'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex print:!hidden',
         // едва заметный свет сверху: панель не выглядит плоской заливкой
         'bg-[radial-gradient(120%_40%_at_0%_0%,rgb(255_194_14/0.07),transparent_60%),linear-gradient(180deg,rgb(255_255_255/0.025),transparent_35%)]',
-        !hidden && 'lg:flex',
+        rail ? 'w-16' : 'w-64',
       )}
     >
       <Link
         to="/projects"
-        className="mx-2 mt-2 mb-1 flex h-12 shrink-0 items-center gap-3 rounded-lg px-2.5 outline-none transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-      >
-        <BrandMark className="h-8" />
-        <span className="flex flex-col leading-none">
-          <span className="text-base font-semibold tracking-tight text-white">CONMAX</span>
-          <span className="mt-1 h-0.5 w-6 rounded-full bg-sidebar-primary" aria-hidden />
-        </span>
-      </Link>
-      <div className="mx-4 mb-2 h-px bg-gradient-to-r from-sidebar-border via-sidebar-border to-transparent" aria-hidden />
-
-      <nav aria-label={t('mainNav')} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-4 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
-        <button
-          type="button"
-          aria-expanded={generalOpen}
-          aria-controls="sidebar-general"
-          onClick={() => setGeneralOpen((v) => !v)}
-          className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] font-medium leading-tight text-sidebar-foreground/90 outline-none transition-colors hover:bg-white/[0.045] focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-        >
-          <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white/[0.04] text-sidebar-muted ring-1 ring-inset ring-white/[0.06]">
-            <Home className="size-3.5" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1 truncate">{t('generalSection')}</span>
-          {!generalOpen && <BadgeCount value={unreadTotal} className="min-w-4 px-1 text-[11px] leading-4" />}
-          <ChevronRight className={cn('size-3.5 shrink-0 text-sidebar-muted transition-transform duration-150 motion-reduce:transition-none', generalOpen && 'rotate-90')} aria-hidden />
-        </button>
-        {generalOpen && (
-          <div id="sidebar-general" className="mb-1 ml-[1.1875rem] flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
-            <Link to="/today" className={item}>
-              <Sun className="size-4" /> {t('myDay')}
-            </Link>
-            <Link to="/chat" search={{}} className={item}>
-              <MessageCircle className="size-4" /> {t('chat')}
-              <BadgeCount value={chatUnread ?? 0} className="ml-auto min-w-4 px-1 text-[11px] leading-4" />
-            </Link>
-            {canMail && (
-              <Link to="/mail" search={{}} className={item}>
-                <Mail className="size-4" /> {t('mail')}
-                <BadgeCount value={mailUnread ?? 0} className="ml-auto min-w-4 px-1 text-[11px] leading-4" />
-              </Link>
-            )}
-            <Link to="/people" search={{}} className={item}>
-              <Contact className="size-4" /> {t('people')}
-            </Link>
-            {!isExternal && (
-              <Link to="/staff" search={{}} className={item}>
-                <UsersRound className="size-4" /> {t('staff')}
-              </Link>
-            )}
-            {!isExternal && (
-              <Link to="/procurement" search={{}} className={item}>
-                <ShoppingCart className="size-4" /> {t('procurement')}
-              </Link>
-            )}
-            {tenantPerms?.includes('admin.roles') && (
-              <Link to="/roles" search={{}} className={item}>
-                <ShieldCheck className="size-4" /> {t('roles')}
-              </Link>
-            )}
-            <Link to="/personal" search={{}} className={item}>
-              <Lock className="size-4" /> {t('personal')}
-            </Link>
-          </div>
+        aria-label="CONMAX"
+        className={cn(
+          'mt-2 flex h-12 shrink-0 items-center rounded-lg outline-none transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          rail ? 'mx-auto w-11 justify-center' : 'mx-2 gap-3 px-2.5',
         )}
-        <div role="separator" aria-hidden className="mx-2 my-1.5 h-px bg-sidebar-border" />
-        <Link to="/projects" activeOptions={{ exact: true }} className={item}>
-          <Building2 className="size-4" /> {t('projects')}
-        </Link>
+      >
+        <BrandMark className={rail ? 'h-7' : 'h-8'} />
+        {!rail && (
+          <span className="flex flex-col leading-none">
+            <span className="text-base font-semibold tracking-tight text-white">CONMAX</span>
+            <span className="mt-1 h-0.5 w-6 rounded-full bg-sidebar-primary" aria-hidden />
+          </span>
+        )}
+      </Link>
 
-        <ul className="mt-1 flex flex-col gap-0.5">
-          {(projects ?? []).map((p) => {
-            const open = p.code === code
-            return (
-              <li key={p.id} className={cn(open && 'my-1 rounded-xl bg-white/[0.025] p-1 ring-1 ring-inset ring-white/[0.05]')}>
-                <Link
-                  to="/projects/$code"
-                  params={{ code: p.code }}
-                  activeOptions={{ exact: true }}
-                  className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-sm text-sidebar-muted outline-none transition-colors hover:bg-white/[0.045] hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                  aria-current={open ? 'location' : undefined}
-                >
-                  <span
-                    className={cn(
-                      'ident inline-flex h-5 min-w-9 shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold',
-                      open ? 'bg-sidebar-primary text-sidebar-primary-foreground' : 'bg-white/[0.06] text-sidebar-foreground/80',
-                    )}
-                  >
-                    {p.code}
-                  </span>
-                  <span className={cn('truncate', open && 'font-medium text-sidebar-accent-foreground')}>{p.name}</span>
-                </Link>
-                {open && (
-                  <ul className="mb-0.5 ml-[1.375rem] mt-0.5 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
-                    <li>
-                      <Link to="/projects/$code" params={{ code: p.code }} activeOptions={{ exact: true }} className={item}>
-                        <LayoutGrid className="size-4" /> {t('overview')}
-                      </Link>
-                    </li>
+      <div className={cn('shrink-0 pb-2 pt-2', rail ? 'px-2' : 'px-3')}>
+        <ProjectSwitcher rail={rail} />
+      </div>
 
-                    {visibleNav(perms, openProject?.modules).map((g) =>
-                      g.module ? (
-                        <ModuleGroup key={g.id} group={g} code={p.code} store={collapsedModules} />
-                      ) : (
-                        <Fragment key={g.id}>
-                          <Gap />
-                          {g.items.map((it) => (
-                            <li key={it.id}>
-                              <NavLink to={it.to} params={{ code: p.code }} search={it.search} className={item}>
-                                <it.icon className="size-4" /> {t(it.label)}
-                              </NavLink>
-                            </li>
-                          ))}
-                        </Fragment>
-                      ),
-                    )}
-                  </ul>
-                )}
-              </li>
-            )
-          })}
+      <nav
+        ref={navRef}
+        aria-label={t('mainNav')}
+        className={cn(
+          'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-4 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]',
+          rail ? 'px-2' : 'px-3',
+        )}
+      >
+        <ul className="flex flex-col gap-px">
+          <Row to="/today" icon={Sun} label={t('myDay')} rail={rail} />
+          <Row to="/chat" search={{}} icon={MessageCircle} label={t('chat')} badge={chatUnread ?? 0} rail={rail} />
+          {canMail && <Row to="/mail" search={{}} icon={Mail} label={t('mail')} badge={mailUnread ?? 0} rail={rail} />}
+          <Row to="/personal" search={{}} icon={Lock} label={t('personal')} rail={rail} />
+          <Gap />
+
+          {code ? (
+            <ProjectSections code={code} groups={visibleNav(perms, openProject?.modules)} rail={rail} />
+          ) : rail ? (
+            <Row to="/projects" exact icon={Building2} label={t('projects')} rail />
+          ) : (
+            <li className="flex flex-col">
+              <div className="flex h-7 items-center px-2.5 text-xs font-medium text-sidebar-muted">{recent.length ? tr('Недавние проекты') : t('projects')}</div>
+              <ul className="flex flex-col gap-px">
+                {projectList.slice(0, RECENT_SHOWN).map((p) => (
+                  <li key={p.id} className="flex">
+                    <Link to="/projects/$code" params={{ code: p.code }} className={cn(item, 'w-full')}>
+                      <ProjectCode code={p.code} />
+                      <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    </Link>
+                  </li>
+                ))}
+                <li className="flex">
+                  <Link to="/projects" activeOptions={{ exact: true }} className={cn(item, 'w-full')}>
+                    <Building2 aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{tr('Все проекты')}</span>
+                    {projectList.length > RECENT_SHOWN && <span className="text-xs tabular-nums text-sidebar-muted">{projectList.length}</span>}
+                  </Link>
+                </li>
+              </ul>
+            </li>
+          )}
+
+          {company.length > 0 &&
+            (rail ? (
+              <>
+                <Gap />
+                {companyRows}
+              </>
+            ) : (
+              <>
+                <Gap />
+                <Section id="sidebar-company" label={tr('Компания')} open={companyOpen} onToggle={() => setCompanyOpen((v) => !v)}>
+                  {companyRows}
+                </Section>
+              </>
+            ))}
         </ul>
       </nav>
     </aside>

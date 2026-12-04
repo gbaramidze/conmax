@@ -9,7 +9,9 @@ export const NavLink = Link as unknown as ComponentType<{
   to: string
   params?: Record<string, string>
   search?: Record<string, unknown>
+  activeOptions?: { exact?: boolean; includeSearch?: boolean }
   className?: string
+  title?: string
   onClick?: () => void
   children?: ReactNode
 }>

@@ -58,8 +58,12 @@ function AppLayout() {
   }, [])
 
   return (
-    <div className={cn('min-h-svh print:!pl-0', sidebarHidden ? 'lg:pl-0' : 'lg:pl-64')}>
-      <Sidebar hidden={sidebarHidden} />
+    <div
+      className={cn('min-h-svh print:!pl-0', sidebarHidden ? 'lg:pl-16' : 'lg:pl-64')}
+      // ширина боковой панели — для экранов, прибитых к краю окна (чат)
+      style={{ '--sidebar-w': sidebarHidden ? '4rem' : '16rem' } as React.CSSProperties}
+    >
+      <Sidebar rail={sidebarHidden} />
       <DesktopHeader />
       <InstallBanner />
       <TopBar />

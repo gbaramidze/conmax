@@ -169,6 +169,32 @@ const STAGE_1_ITEMS = new Set(['tasks', 'notes', 'boards', 'structure', 'model',
 /** Открыт ли этап `stage` (1 — первый). */
 export const isStageOpen = (stage: number) => stage <= APP_STAGE
 
+/** Страницы одной записи (`/task/…`, `/note/…`) — какому разделу-списку они принадлежат. */
+const DETAIL_SEGMENTS: Record<string, string> = {
+  task: 'tasks',
+  note: 'notes',
+  meeting: 'meetings',
+  document: 'documents',
+  compare: 'documents',
+  plan: 'plans',
+  inspection: 'inspections',
+}
+
+/**
+ * Раздел проекта, в котором открыта страница, и его модуль — чтобы при смене проекта остаться в том же разделе.
+ * Обзор проекта и неизвестные адреса — null.
+ */
+export function sectionOfPath(pathname: string): { item: NavItem; module?: ModuleKey } | null {
+  const seg = /^\/projects\/[^/]+\/([^/?#]+)/.exec(pathname)?.[1]
+  if (!seg) return null
+  const target = `/projects/$code/${DETAIL_SEGMENTS[seg] ?? seg}`
+  for (const g of NAV_GROUPS) {
+    const item = g.items.find((i) => i.to === target)
+    if (item) return { item, module: g.module }
+  }
+  return null
+}
+
 /**
  * Разделы, доступные по модулям проекта, этапу и правам. Пока права или модули не загрузились, разделы с проверкой
  * прав и разделы модулей скрыты, остальные видны.

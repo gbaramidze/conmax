@@ -7647,5 +7647,12 @@
  "этажи {{f}}": "floors {{f}}",
  "{{where}}: план {{plan}} {{unit}}, сделано {{done}} {{unit}} (+{{over}} %)": "{{where}}: plan {{plan}} {{unit}}, done {{done}} {{unit}} (+{{over}} %)",
  "{{where}}: план {{plan}} {{unit}} на этаж, сделано {{list}} (до +{{over}} %)": "{{where}}: plan {{plan}} {{unit}} per floor, done {{list}} (up to +{{over}} %)",
- "Подробнее ({{n}})": "Details ({{n}})"
+ "Подробнее ({{n}})": "Details ({{n}})",
+ "Сменить проект": "Switch project",
+ "Найти проект…": "Find a project…",
+ "Проекты не найдены": "No projects found",
+ "Остальные": "Other projects",
+ "Недавние проекты": "Recent projects",
+ "Развернуть боковую панель": "Expand sidebar",
+ "Свернуть боковую панель": "Collapse sidebar"
 }

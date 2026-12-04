@@ -168,7 +168,7 @@ function ChatPage() {
   return (
     <div className="flex flex-col gap-3">
       {/* на телефоне чат открыт на весь экран поверх верхней панели и нижней навигации (выход — стрелка «назад»); на компьютере занимает всё место правее боковой панели и ниже верхней, без полей */}
-      <div ref={boxRef} className="grid overflow-hidden bg-card max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--vv-top,0px)] max-lg:h-[var(--vv-height,100dvh)] max-lg:z-40 max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)] lg:fixed lg:left-56 lg:right-0 lg:top-14 lg:bottom-0 lg:z-20 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div ref={boxRef} className="grid overflow-hidden bg-card max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--vv-top,0px)] max-lg:h-[var(--vv-height,100dvh)] max-lg:z-40 max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)] lg:fixed lg:left-[var(--sidebar-w,16rem)] lg:right-0 lg:top-14 lg:bottom-0 lg:z-20 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <aside className={cn('flex min-h-0 flex-col border-r', channelParam && 'max-lg:hidden')} aria-label={tr('Каналы чата')}>
           <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
             <div className="flex items-center gap-1">
