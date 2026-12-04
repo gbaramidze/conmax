@@ -13,8 +13,10 @@ import { tr, trData } from '@/lib/tr'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/features/auth/auth-provider'
 import { formatBytes, openFile } from '@/features/activity/api'
+import { myPermissionsQuery } from '@/features/projects/api'
 import { downloadDecisionSheet } from './decision-sheet'
 import {
+  deleteRequest,
   attachToRequest,
   decide,
   deleteQuote,
@@ -119,6 +121,27 @@ function CardBody({ r, onEdit, onClose }: { r: RequestDetail; onEdit: () => void
     },
     onError: (e) => toast.error(requestErrorText(e)),
   })
+  const { data: perms } = useQuery(myPermissionsQuery(r.project.id))
+  const queryClient = useQueryClient()
+  const remove = useMutation({
+    mutationFn: () => deleteRequest(r.id),
+    onSuccess: async () => {
+      toast.success(tr('{{key}}: заявка удалена', { key: r.key }))
+      onClose()
+      queryClient.removeQueries({ queryKey: ['request', r.id] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['requests'] }),
+        queryClient.invalidateQueries({ queryKey: ['budget'] }),
+      ])
+    },
+    onError: (e) =>
+      toast.error((e as { code?: string }).code === '42501' ? tr('У вас нет права удалять заявки.') : tr('Не удалось удалить заявку. Обновите страницу и повторите.')),
+  })
+  const canDelete = perms?.includes('procurement.delete') ?? false
+  const confirmDelete = () => {
+    if (window.confirm(tr('Удалить заявку {{key}} совсем — с позициями, предложениями, оплатами, файлами и историей? Обязательства в бюджете по ней снимутся. Восстановить будет нельзя.', { key: r.key })))
+      remove.mutate()
+  }
   const late = r.needed_by && r.needed_by < new Date().toLocaleDateString('sv') && !['delivered', 'rejected', 'cancelled'].includes(r.status)
   const early = ['draft', 'submitted', 'sourcing', 'approval', 'confirming', 'confirmed'].includes(r.status)
   const canCancel = (early && (r.me.can_request || r.me.is_buyer || r.me.is_owner)) || ((r.status === 'ordered' || r.status === 'shipped') && r.me.is_buyer)
@@ -196,6 +219,11 @@ function CardBody({ r, onEdit, onClose }: { r: RequestDetail; onEdit: () => void
           <span />
         )}
         <span className="flex flex-wrap gap-2">
+          {canDelete && (
+            <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" disabled={remove.isPending} onClick={confirmDelete}>
+              <Trash2 /> {tr('Удалить')}
+            </Button>
+          )}
           {r.quote_id && r.me.can_see_prices && ['approval', 'confirming', 'confirmed', 'ordered', 'shipped', 'delivered'].includes(r.status) && <DecisionSheetButton r={r} />}
           <Button type="button" variant="ghost" onClick={onClose}>
             {tr('Закрыть')}

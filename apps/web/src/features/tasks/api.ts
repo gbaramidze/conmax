@@ -368,6 +368,13 @@ export async function createTask(input: {
   return data
 }
 
+/** Стереть задачу вместе с подзадачами (право task.delete). Возвращает, сколько задач удалено. */
+export async function deleteTask(id: string): Promise<number> {
+  const { data, error } = await supabase.rpc('task_delete', { p_id: id })
+  if (error) throw error
+  return data
+}
+
 export class TransitionError extends Error {
   code: string
   constructor(code: string) {

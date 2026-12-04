@@ -62,7 +62,7 @@ export interface NavGroup {
 }
 
 const any = (...p: string[]) => (perms: readonly string[]) => p.some((x) => perms.includes(x))
-const procurementPerms = any('procurement.view', 'procurement.request', 'procurement.approve', 'procurement.manage')
+const procurementPerms = any('procurement.view', 'procurement.request', 'procurement.approve', 'procurement.manage', 'procurement.delete')
 
 export const NAV_GROUPS: NavGroup[] = [
   {

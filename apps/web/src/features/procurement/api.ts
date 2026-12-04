@@ -398,6 +398,12 @@ export async function transitionRequest(id: string, to: RequestStatus, note = ''
   if (error) throw error
 }
 
+/** Стереть заявку целиком (право procurement.delete, например тестовую): с позициями, предложениями, оплатами и файлами. */
+export async function deleteRequest(id: string): Promise<void> {
+  const { error } = await supabase.rpc('material_request_delete', { p_id: id })
+  if (error) throw error
+}
+
 export async function setRequestItem(id: string, item: string | null): Promise<void> {
   const { error } = await supabase.rpc('material_request_set_item', { p_request: id, p_item: item as string })
   if (error) throw error

@@ -7356,5 +7356,16 @@
  "Пробный просмотр: вид может отличаться от AutoCAD, часть объектов может не показаться. Для работ сверяйтесь с PDF или исходным файлом.": "Trial view: it may differ from AutoCAD, and some objects may not be shown. For work on site, check against the PDF or the original file.",
  "Этот чертёж не удалось открыть в браузере. Скачайте его и откройте в AutoCAD.": "This drawing could not be opened in the browser. Download it and open it in AutoCAD.",
  "Чертёж DWG": "DWG drawing",
- "Вид неточный: сверяйтесь с PDF или исходным файлом.": "View may be inaccurate: check the PDF or original file."
+ "Вид неточный: сверяйтесь с PDF или исходным файлом.": "View may be inaccurate: check the PDF or original file.",
+ "Удалять заявки на закупку (например, тестовые) — без возможности восстановить": "Delete purchase requests (e.g. test ones) — cannot be undone",
+ "{{key}}: задача и подзадачи удалены ({{n}})": "{{key}}: task and subtasks deleted ({{n}})",
+ "{{key}}: задача удалена": "{{key}}: task deleted",
+ "У вас нет права удалять задачи.": "You have no permission to delete tasks.",
+ "Не удалось удалить задачу. Попробуйте ещё раз.": "Could not delete the task. Please try again.",
+ "Удалить задачу {{key}} вместе с подзадачами ({{n}}), комментариями и файлами? Восстановить будет нельзя.": "Delete task {{key}} with its subtasks ({{n}}), comments and files? This cannot be undone.",
+ "Удалить задачу {{key}} вместе с комментариями и файлами? Восстановить будет нельзя.": "Delete task {{key}} with its comments and files? This cannot be undone.",
+ "{{key}}: заявка удалена": "{{key}}: request deleted",
+ "У вас нет права удалять заявки.": "You have no permission to delete requests.",
+ "Не удалось удалить заявку. Обновите страницу и повторите.": "Could not delete the request. Refresh the page and try again.",
+ "Удалить заявку {{key}} совсем — с позициями, предложениями, оплатами, файлами и историей? Обязательства в бюджете по ней снимутся. Восстановить будет нельзя.": "Delete request {{key}} completely, with its items, quotes, payments, files and history? Its budget commitments will be removed. This cannot be undone."
 }

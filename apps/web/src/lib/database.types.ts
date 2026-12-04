@@ -7015,6 +7015,9 @@ isOneToOne: false
 "material_request_decide":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_request": string }; Returns: undefined
                            },
+"material_request_delete":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "material_request_delivery":
 { Args: { "p_expected"?: string,"p_forwarder"?: string,"p_in_transit": boolean,"p_note"?: string,"p_request": string,"p_tracking"?: string,"p_transport"?: string }; Returns: undefined
                            },
@@ -7559,6 +7562,9 @@ isOneToOne: false
 { Args: { "p_tasks": (string)[] }; Returns: {
               "attachments": number,"checklist_done": number,"checklist_total": number,"comments": number,"documents": number,"task_id": string
             }[]
+                           },
+"task_delete":
+{ Args: { "p_id": string }; Returns: number
                            },
 "tenant_role_grant":
 { Args: { "p_role": string,"p_user": string }; Returns: undefined

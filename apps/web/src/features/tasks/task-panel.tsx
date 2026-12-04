@@ -1,8 +1,8 @@
 import { tr } from '@/lib/tr'
 import { currentLocale } from '@/lib/i18n'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { Link, useParams } from '@tanstack/react-router'
-import { CornerDownRight, Link2, Maximize2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { CornerDownRight, Link2, Maximize2, Trash2 } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -17,6 +17,7 @@ import { myPermissionsQuery, projectMembersQuery } from '@/features/projects/api
 import { disciplinesQuery, flattenDisciplines } from '@/features/disciplines/api'
 import {
   DEFAULT_TASK_SEARCH,
+  deleteTask,
   PRIORITY_LABELS,
   reasonCodesQuery,
   TASK_TYPE_LABELS,
@@ -97,6 +98,26 @@ export function TaskPanel({ task, projectId, layout = 'sheet' }: { task: TaskRow
   const [title, setTitle] = useState(task.title)
   useEffect(() => setTitle(task.title), [task.title])
 
+  const navigate = useNavigate()
+  const canDelete = permissions.includes('task.delete')
+  const remove = useMutation({
+    mutationFn: () => deleteTask(task.id),
+    onSuccess: async (n) => {
+      toast.success(n > 1 ? tr('{{key}}: задача и подзадачи удалены ({{n}})', { key: task.key, n }) : tr('{{key}}: задача удалена', { key: task.key }))
+      await navigate({ to: '/projects/$code/tasks', params: { code }, search: DEFAULT_TASK_SEARCH })
+      queryClient.removeQueries({ queryKey: ['task', task.key] })
+      await queryClient.invalidateQueries({ queryKey: ['tasks', projectId] })
+    },
+    onError: (e) =>
+      toast.error((e as { code?: string }).code === '42501' ? tr('У вас нет права удалять задачи.') : tr('Не удалось удалить задачу. Попробуйте ещё раз.')),
+  })
+  const confirmDelete = () => {
+    const text = task.subtask_stats.total
+      ? tr('Удалить задачу {{key}} вместе с подзадачами ({{n}}), комментариями и файлами? Восстановить будет нельзя.', { key: task.key, n: task.subtask_stats.total })
+      : tr('Удалить задачу {{key}} вместе с комментариями и файлами? Восстановить будет нельзя.', { key: task.key })
+    if (window.confirm(text)) remove.mutate()
+  }
+
   const transitions = availableTransitions(task, workflow, permissions, uid)
   const [pending, setPending] = useState<AvailableTransition | null>(null)
 
@@ -133,6 +154,11 @@ export function TaskPanel({ task, projectId, layout = 'sheet' }: { task: TaskRow
                 <Link to="/projects/$code/task/$key" params={{ code, key: task.key }} title={tr('Открыть задачу на отдельной странице')}>
                   <Maximize2 /> <span className="max-sm:sr-only">{tr('На страницу')}</span>
                 </Link>
+              </Button>
+            )}
+            {canDelete && (
+              <Button type="button" size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={remove.isPending} onClick={confirmDelete}>
+                <Trash2 /> <span className="max-sm:sr-only">{tr('Удалить')}</span>
               </Button>
             )}
           </span>
