@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { FILES_BUCKET } from '@/features/activity/api'
 import { supabase } from '@/lib/supabase'
+import { PDF_ASSETS } from '@/lib/pdf-assets'
 
 /** Файл схемы: картинка или PDF (первая страница). */
 export interface SchemeSource {
@@ -13,7 +14,7 @@ async function renderPdfFirstPage(blob: Blob, width: number): Promise<Blob> {
   const pdfjs = await import('pdfjs-dist')
   const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
-  const task = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true })
+  const task = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), ...PDF_ASSETS })
   try {
     const doc = await task.promise
     const page = await doc.getPage(1)

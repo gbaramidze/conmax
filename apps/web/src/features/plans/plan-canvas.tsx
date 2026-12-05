@@ -10,6 +10,7 @@ import { findInPdf, queryWords, type TextHit } from '@/features/plans/pdf-text-s
 import { OBJECT_STATUS_COLORS, objectColor, objectIcon, objectType, objectVariant, specTexts } from '@/features/plans/object-types'
 import { hitLine, type PlanObject } from '@/features/plans/objects'
 import { centroid, hitZone, polygonArea, rectPoints, zoneShortName, type PlanZone, type Point } from '@/features/plans/zones'
+import { PDF_ASSETS } from '@/lib/pdf-assets'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -227,7 +228,7 @@ export function PlanCanvas({
       }
     }
     // шрифты и таблицы символов отдаём со своего адреса: без них pdf.js не рисует текст стандартными шрифтами
-    const task = pdfjs.getDocument({ url, standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true })
+    const task = pdfjs.getDocument({ url, ...PDF_ASSETS })
     let cancelled = false
     task.promise.then(
       (d) => {

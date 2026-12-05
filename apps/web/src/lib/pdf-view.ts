@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { PDF_ASSETS } from '@/lib/pdf-assets'
 
 /**
  * Показ PDF в браузере (pdf.js): загрузка документа, отрисовка страницы в canvas, ленивый показ страниц.
@@ -24,7 +25,7 @@ export function usePdfDoc(blob: Blob) {
         const pdfjs = await import('pdfjs-dist')
         const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
-        const loading = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true })
+        const loading = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), ...PDF_ASSETS })
         task = loading as unknown as { destroy?: () => Promise<void> }
         const loaded = (await loading.promise) as unknown as PdfDoc
         if (alive) setDoc(loaded)

@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { FILES_BUCKET } from '@/features/activity/api'
 import { supabase } from '@/lib/supabase'
+import { PDF_ASSETS } from '@/lib/pdf-assets'
 
 /** Ширина миниатюры в пикселях: хватает для плотного экрана в строке реестра и для крупного просмотра при наведении. */
 const WIDTH = 640
@@ -28,7 +29,7 @@ async function pdfFirstPage(blob: Blob): Promise<HTMLCanvasElement> {
   const pdfjs = await import('pdfjs-dist')
   const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
-  const task = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true })
+  const task = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), ...PDF_ASSETS })
   try {
     const doc = await task.promise
     const page = await doc.getPage(1)
