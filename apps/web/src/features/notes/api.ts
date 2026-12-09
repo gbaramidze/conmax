@@ -1,5 +1,6 @@
 import { tr } from '@/lib/tr'
 import { queryOptions } from '@tanstack/react-query'
+import type { JSONContent } from '@tiptap/react'
 import { fetchAll } from '@/lib/fetch-all'
 import { supabase } from '@/lib/supabase'
 import type { SchemeOption } from '@/features/inspections/api'
@@ -26,7 +27,7 @@ export interface NoteRow {
   author_id: string
   addressee_user_id: string | null
   addressee_org_id: string | null
-  comment: { body_text: string; visibility: 'internal' | 'external'; attachments: { file: NoteFile | null }[] } | null
+  comment: { body_text: string; edited_at: string | null; visibility: 'internal' | 'external'; attachments: { file: NoteFile | null }[] } | null
   scheme_x: number | null
   scheme_y: number | null
   scheme_file: { storage_key: string; mime: string } | null
@@ -39,7 +40,7 @@ export interface NoteRow {
 
 const NOTE_COLUMNS =
   'comment_id, status, created_at, resolved_at, location_id, task_id, author_id, addressee_user_id, addressee_org_id, ' +
-  'comment:comments!comment_id(body_text, visibility, attachments(file:files(id, name, mime, size_bytes, storage_key, status))), ' +
+  'comment:comments!comment_id(body_text, edited_at, visibility, attachments(file:files(id, name, mime, size_bytes, storage_key, status))), ' +
   'scheme_x, scheme_y, scheme_file:files!scheme_file_id(storage_key, mime), scheme_version:document_versions!scheme_version_id(file:files!file_id(storage_key, mime), preview:files!preview_file_id(storage_key, mime)), ' +
   'author:users!author_id(id, full_name), addressee:users!addressee_user_id(id, full_name), org:organizations!addressee_org_id(id, name), task:tasks!task_id(key)'
 
@@ -124,6 +125,31 @@ export function noteScheme(n: NoteRow): SchemeSource | null {
   const v = n.scheme_version
   const use = v?.file && (v.file.mime === 'application/pdf' || v.file.mime.startsWith('image/')) ? v.file : v?.preview
   return use ? { storageKey: use.storage_key, mime: use.mime } : null
+}
+
+/** Текст заметки как документ комментария: один абзац, переносы строк остаются внутри текста. */
+export function noteDoc(text: string): JSONContent {
+  const t = text.trim()
+  return t ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] } : { type: 'doc', content: [{ type: 'paragraph' }] }
+}
+
+/** Сколько автор может править заметку после создания. Ограничение проверяет и база (comments_before_write). */
+export const NOTE_EDIT_WINDOW_MS = 60 * 60 * 1000
+
+/** Сколько миллисекунд ещё можно править заметку; 0 — время вышло. */
+export const noteEditLeftMs = (createdAt: string, now = Date.now()) => Math.max(0, new Date(createdAt).getTime() + NOTE_EDIT_WINDOW_MS - now)
+
+/** Новый текст заметки: правит только автор и только первый час. */
+export async function updateNoteText(commentId: string, text: string): Promise<void> {
+  const { data, error } = await supabase.from('comments').update({ body: noteDoc(text) } as never).eq('id', commentId).select('id')
+  if (error) throw error
+  if (!data || data.length === 0) throw new Error('forbidden')
+}
+
+/** Перевыбрать место заметки (автор, первый час). Фото переезжают вместе с ней, точка на схеме старого места снимается. */
+export async function setNoteLocation(commentId: string, locationId: string): Promise<void> {
+  const { error } = await supabase.rpc('set_field_note_location', { p_comment: commentId, p_location: locationId })
+  if (error) throw error
 }
 
 export async function linkNoteTask(commentId: string, taskId: string): Promise<void> {

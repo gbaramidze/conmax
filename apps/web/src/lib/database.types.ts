@@ -7423,6 +7423,9 @@ isOneToOne: false
 "set_field_note_addressee":
 { Args: { "p_comment": string,"p_org"?: string,"p_user"?: string }; Returns: undefined
                            },
+"set_field_note_location":
+{ Args: { "p_comment": string,"p_location": string }; Returns: undefined
+                           },
 "set_field_note_status":
 { Args: { "p_comment": string,"p_done": boolean }; Returns: undefined
                            },

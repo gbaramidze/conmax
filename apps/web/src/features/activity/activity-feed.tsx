@@ -25,6 +25,7 @@ import { describeEvent } from '@/features/activity/event-text'
 import { meQuery } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/auth-provider'
 import { locationLabel, locationsQuery } from '@/features/locations/api'
+import { noteEditLeftMs } from '@/features/notes/api'
 import { UserAvatar } from '@/features/profile/avatar'
 import { myPermissionsQuery, tenantUsersQuery } from '@/features/projects/api'
 import { reasonCodesQuery } from '@/features/tasks/api'
@@ -218,6 +219,8 @@ function CommentItem({ c, meId, canModerate }: { c: CommentRow; meId: string | u
   const [doc, setDoc] = useState<JSONContent | null>(null)
   const [isEmpty, setIsEmpty] = useState(false)
   const isAuthor = !!meId && c.author?.id === meId
+  // заметку с площадки автор правит только первый час (то же проверяет база)
+  const canEdit = isAuthor && (!c.is_note || noteEditLeftMs(c.created_at) > 0)
   const canDelete = isAuthor || canModerate
   const hasFiles = c.attachments.length > 0
 
@@ -268,7 +271,7 @@ function CommentItem({ c, meId, canModerate }: { c: CommentRow; meId: string | u
         )}
         {!editing && canDelete && (
           <div className="ml-auto flex items-center gap-0.5">
-            {isAuthor && (
+            {canEdit && (
               <Button type="button" variant="ghost" size="icon-sm" aria-label={tr('Изменить комментарий')} title={tr('Изменить')} onClick={() => setEditing(true)}>
                 <Pencil />
               </Button>

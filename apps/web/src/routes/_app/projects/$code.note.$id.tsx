@@ -2,7 +2,7 @@ import { tr } from '@/lib/tr'
 import { currentLocale } from '@/lib/i18n'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { ArrowLeft, Check, HardHat, ListPlus, Lock, MapPin, RotateCcw, User, UserPen } from 'lucide-react'
+import { ArrowLeft, Check, HardHat, ListPlus, Lock, MapPin, Pencil, RotateCcw, User, UserPen } from 'lucide-react'
 import { Suspense, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import { AddresseePicker } from '@/features/notes/addressee-picker'
 import { SchemePanZoom } from '@/features/inspections/scheme-pan-zoom'
 import { SchemeView } from '@/features/inspections/scheme-view'
 import { addresseeIds, addresseeReady, noteAddresseeName, notePhotos, noteQuery, noteScheme, setNoteAddressee, setNoteStatus, type Addressee } from '@/features/notes/api'
+import { EditNoteDialog, useNoteEditMinutes } from '@/features/notes/edit-note'
 import { NoteToTaskDialog } from '@/features/notes/to-task-dialog'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { cn } from '@/lib/utils'
@@ -102,6 +103,7 @@ function NotePage() {
   const [taskOpen, setTaskOpen] = useState(false)
   const [addresseeOpen, setAddresseeOpen] = useState(false)
   const [schemeOpen, setSchemeOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
 
   const n = note!
   const loc = locations.find((l) => l.id === n.location_id)
@@ -114,6 +116,8 @@ function NotePage() {
   const canToggle = canModerate || isAuthor || n.addressee_user_id === me.id || (!!n.addressee_org_id && n.addressee_org_id === me.organization_id)
   const canChangeAddressee = canModerate || isAuthor
   const canCreateTask = permissions.includes('task.create') && !n.task_id
+  // текст автор правит только первый час после создания (то же проверяет база)
+  const editMinutes = useNoteEditMinutes(n.created_at, isAuthor)
 
   const toggle = useMutation({
     mutationFn: () => setNoteStatus(n.comment_id, !done),
@@ -189,6 +193,7 @@ function NotePage() {
             <UserAvatar name={n.author?.full_name ?? '?'} className="size-6 text-[10px]" />
             <span className="font-medium">{n.author?.full_name ?? '—'}</span>
             <time dateTime={n.created_at} className="text-muted-foreground">{dateFmt.format(new Date(n.created_at))}</time>
+            {n.comment?.edited_at && <span className="text-xs text-muted-foreground">{tr('изменена')}</span>}
           </dd>
           <dt className="text-muted-foreground">{tr('Кому')}</dt>
           <dd className="flex flex-wrap items-center gap-2">
@@ -248,6 +253,13 @@ function NotePage() {
               {done ? tr('Вернуть в работу') : tr('Закрыть заметку')}
             </Button>
           )}
+          {editMinutes !== null && (
+            <Button size="lg" variant="outline" onClick={() => setEditOpen(true)} title={tr('Править можно ещё {{n}} мин', { n: editMinutes })}>
+              <Pencil />
+              {tr('Изменить')}
+              <span className="text-xs font-normal text-muted-foreground">{tr('ещё {{n}} мин', { n: editMinutes })}</span>
+            </Button>
+          )}
         </div>
       </article>
 
@@ -268,6 +280,9 @@ function NotePage() {
       )}
 
       {taskOpen && <NoteToTaskDialog note={n} projectId={p.id} canAssign={permissions.includes('task.assign')} canInternal={permissions.includes('comment.internal.create')} onClose={() => setTaskOpen(false)} onCreated={() => undefined} />}
+      {editOpen && (
+        <EditNoteDialog commentId={n.comment_id} projectId={p.id} initialText={n.comment?.body_text ?? ''} initialLocation={n.location_id} hasPoint={n.scheme_x !== null} hasPhotos={photos.length > 0} minutesLeft={editMinutes} onClose={() => setEditOpen(false)} />
+      )}
       {addresseeOpen && <AddresseeDialog commentId={n.comment_id} projectId={p.id} initial={{ user: n.addressee_user_id, org: n.addressee_org_id }} onClose={() => setAddresseeOpen(false)} />}
     </div>
   )

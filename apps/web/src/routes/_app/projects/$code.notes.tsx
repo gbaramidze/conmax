@@ -2,7 +2,7 @@ import { tr } from '@/lib/tr'
 import { currentLocale } from '@/lib/i18n'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Check, ClipboardPen, HardHat, Lock, MapPin, MessageSquare, RotateCcw, Search, Share2, User, X } from 'lucide-react'
+import { Check, ClipboardPen, HardHat, Lock, MapPin, MessageSquare, Pencil, RotateCcw, Search, Share2, User, X } from 'lucide-react'
 import { Suspense, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -37,6 +37,7 @@ import {
   type NoteParams,
   type NoteRow,
 } from '@/features/notes/api'
+import { EditNoteDialog, useNoteEditMinutes } from '@/features/notes/edit-note'
 import { NotesShareDialog } from '@/features/notes/share-dialog'
 import { NoteStatsPanel, type StatPick } from '@/features/notes/stats-panel'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
@@ -82,6 +83,8 @@ function NoteCard({
   locationPath,
   locationName,
   canToggle,
+  isAuthor,
+  projectId,
   stale,
   onToggle,
   pending,
@@ -91,10 +94,15 @@ function NoteCard({
   locationPath: string | null
   locationName: string
   canToggle: boolean
+  isAuthor: boolean
+  projectId: string
   stale: boolean
   onToggle: () => void
   pending: boolean
 }) {
+  // свою заметку автор может поправить в первый час после создания
+  const editMinutes = useNoteEditMinutes(n.created_at, isAuthor)
+  const [editOpen, setEditOpen] = useState(false)
   const photos = notePhotos(n)
   const addressee = noteAddresseeName(n)
   const done = n.status === 'done'
@@ -151,6 +159,7 @@ function NoteCard({
           <span className="truncate text-foreground">{n.author?.full_name ?? '—'}</span>
         </span>
         <time dateTime={n.created_at}>{dateFmt.format(new Date(n.created_at))}</time>
+        {n.comment?.edited_at && <span>{tr('изменена')}</span>}
         {addressee && (
           <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-foreground">
             {n.org ? <HardHat className="size-3" aria-hidden /> : <User className="size-3" aria-hidden />}
@@ -177,7 +186,14 @@ function NoteCard({
         {done && n.resolved_at && <span>{tr('закрыта {{d}}', { d: dateFmt.format(new Date(n.resolved_at)) })}</span>}
       </div>
 
-      <div className={cn('mt-auto grid gap-2 border-t pt-3 sm:flex sm:justify-end', canToggle ? 'grid-cols-2' : 'grid-cols-1')}>
+      <div className="mt-auto flex flex-wrap gap-2 border-t pt-3 sm:justify-end [&>*]:flex-1 sm:[&>*]:flex-none">
+        {editMinutes !== null && (
+          <Button type="button" variant="ghost" onClick={() => setEditOpen(true)} title={tr('Править можно ещё {{n}} мин', { n: editMinutes })}>
+            <Pencil />
+            {tr('Изменить')}
+            <span className="text-xs font-normal text-muted-foreground">{tr('ещё {{n}} мин', { n: editMinutes })}</span>
+          </Button>
+        )}
         <Button asChild variant="outline">
           <Link to="/projects/$code/note/$id" params={{ code, id: n.comment_id }}>
             <MessageSquare />
@@ -191,6 +207,9 @@ function NoteCard({
           </Button>
         )}
       </div>
+      {editOpen && (
+        <EditNoteDialog commentId={n.comment_id} projectId={projectId} initialText={n.comment?.body_text ?? ''} initialLocation={n.location_id} hasPoint={n.scheme_x !== null} hasPhotos={photos.length > 0} minutesLeft={editMinutes} onClose={() => setEditOpen(false)} />
+      )}
     </li>
   )
 }
@@ -462,6 +481,8 @@ function NotesPage() {
                 locationName={locationLabel(loc?.path, locations)}
                 stale={isStale(n, ctx.now)}
                 canToggle={canModerate || n.author_id === me.id || n.addressee_user_id === me.id || (!!n.addressee_org_id && n.addressee_org_id === me.organization_id)}
+                isAuthor={n.author_id === me.id}
+                projectId={p.id}
                 pending={toggle.isPending && toggle.variables?.comment_id === n.comment_id}
                 onToggle={() => toggle.mutate(n)}
               />

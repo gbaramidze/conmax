@@ -60,11 +60,11 @@ function WalkStartPage() {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">{kind === 'check' ? tr('Проверка') : tr('Обход')}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{kind === 'check' ? tr('Проверка') : tr('Обход выполнения')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {kind === 'check'
             ? tr('Выберите этаж или помещение и укажите, сколько на самом деле сделано. Заявленное откроется после ввода — так проверка остаётся независимой.')
-            : tr('Выберите этаж или помещение — система покажет, что здесь должно быть сделано. Отметьте факт по каждой позиции и завершите обход.')}
+            : tr('Здесь подтверждают выполненные работы. Выберите этаж или помещение — система покажет, что здесь должно быть сделано. Отметьте факт по каждой позиции и завершите обход.')}
         </p>
       </div>
 

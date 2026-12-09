@@ -1,5 +1,4 @@
 import { tr } from '@/lib/tr'
-import type { JSONContent } from '@tiptap/react'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Camera, Image as ImageIcon, MapPin, Send } from 'lucide-react'
 import { useNavigate, useParams } from '@tanstack/react-router'
@@ -19,16 +18,9 @@ import { AddresseePicker } from '@/features/notes/addressee-picker'
 import { NearbyNotes } from '@/features/notes/nearby-notes'
 import { schemeOptionsQuery } from '@/features/inspections/api'
 import { SchemeView } from '@/features/inspections/scheme-view'
-import { addresseeIds, addresseeReady, NO_ADDRESSEE, ownSchemes, registerNote, type Addressee, type NotePoint } from '@/features/notes/api'
+import { addresseeIds, addresseeReady, NO_ADDRESSEE, noteDoc, ownSchemes, registerNote, type Addressee, type NotePoint } from '@/features/notes/api'
 import { SchemePointDialog } from '@/features/notes/scheme-point-dialog'
 import { EXTERNAL_PROJECT_ROLE_CODES, myPermissionsQuery } from '@/features/projects/api'
-
-const EMPTY_DOC = { type: 'doc', content: [{ type: 'paragraph' }] } as JSONContent
-
-function toDoc(text: string): JSONContent {
-  const t = text.trim()
-  return t ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] } : EMPTY_DOC
-}
 
 /**
  * Заметка с площадки: «Снять» → место → фото → пара слов → кому (сотруднику или подрядчику) → «Отправить».
@@ -73,7 +65,7 @@ export function FieldNoteSheet({ projectId, open, onOpenChange }: { projectId: s
 
   const send = useMutation({
     mutationFn: async () => {
-      const body = toDoc(text)
+      const body = noteDoc(text)
       const note = await postComment({
         entity: { type: 'location', id: location! },
         projectId,

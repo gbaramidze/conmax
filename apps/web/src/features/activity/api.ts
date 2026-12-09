@@ -16,7 +16,7 @@ export const commentsQuery = (entity: EntityRef) =>
       const { data, error } = await supabase
         .from('comments')
         .select(
-          'id, created_at, edited_at, visibility, body, author:users(id, full_name, avatar_path), attachments(id, file:files(id, name, mime, size_bytes, storage_key))',
+          'id, created_at, edited_at, visibility, is_note, body, author:users(id, full_name, avatar_path), attachments(id, file:files(id, name, mime, size_bytes, storage_key))',
         )
         .eq('entity_type', entity.type)
         .eq('entity_id', entity.id)
