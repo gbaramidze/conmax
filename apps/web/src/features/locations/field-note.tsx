@@ -1,6 +1,6 @@
 import { tr } from '@/lib/tr'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { Camera, Image as ImageIcon, MapPin, Send } from 'lucide-react'
+import { AlertTriangle, Camera, Check, Image as ImageIcon, MapPin, Send } from 'lucide-react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -13,7 +13,10 @@ import { MAX_FILE_BYTES, postComment } from '@/features/activity/api'
 import { PickedFile } from '@/features/activity/picked-file'
 import { useAuth } from '@/features/auth/auth-provider'
 import { orgMembersQuery } from '@/features/contractors/api'
+import { locationLabel, locationsQuery } from '@/features/locations/api'
 import { LocationPicker, readRecentLocations, rememberLocation } from '@/features/locations/location-picker'
+import { VoiceNoteButton } from '@/features/notes/voice-input'
+import { parseVoiceNote, type VoiceParse } from '@/features/notes/voice-parse'
 import { AddresseePicker } from '@/features/notes/addressee-picker'
 import { NearbyNotes } from '@/features/notes/nearby-notes'
 import { schemeOptionsQuery } from '@/features/inspections/api'
@@ -45,7 +48,25 @@ export function FieldNoteSheet({ projectId, open, onOpenChange }: { projectId: s
   const { data: schemeOptions = [], isFetched: schemesReady } = useQuery(schemeOptionsQuery(location))
   const schemes = ownSchemes(schemeOptions) // схема вышестоящего узла (план этажа для комнаты) не подходит
   const { data: members = [] } = useQuery(orgMembersQuery(projectId))
+  const { data: places = [] } = useQuery(locationsQuery(projectId))
+  // что поняли из сказанного: какое место выбрали и о чём предупредить
+  const [voice, setVoice] = useState<VoiceParse | null>(null)
   const camera = useRef<HTMLInputElement>(null)
+
+  // «მეორე სართულზე 2012 ნომერში გაბზარულია მოჭიმვა» → место 2012, текст «გაბზარულია მოჭიმვა»
+  function applyVoice(transcript: string, lang: Parameters<typeof parseVoiceNote>[1]) {
+    const r = parseVoiceNote(transcript, lang, places, location)
+    if (r.locationId && r.locationId !== location) {
+      setLocation(r.locationId)
+      setPoint(null)
+    } else if (r.choices.length > 0) {
+      // этаж и номер не сходятся: прежнее место не оставляем, пока человек не нажмёт на вариант
+      setLocation(null)
+      setPoint(null)
+    }
+    if (r.text) setText((prev) => (prev.trim() ? `${prev.trim()} ${r.text}` : r.text))
+    setVoice(r)
+  }
   const gallery = useRef<HTMLInputElement>(null)
 
   // подрядчик и внешние участники не видят внутренние заметки: адресату-подрядчику заметка всегда открыта
@@ -88,6 +109,7 @@ export function FieldNoteSheet({ projectId, open, onOpenChange }: { projectId: s
       setFiles([])
       setAddressee(NO_ADDRESSEE)
       setPoint(null)
+      setVoice(null)
       onOpenChange(false)
       await queryClient.invalidateQueries({ queryKey: ['activity'] })
       await queryClient.invalidateQueries({ queryKey: ['notes', projectId] })
@@ -116,6 +138,22 @@ export function FieldNoteSheet({ projectId, open, onOpenChange }: { projectId: s
           }}
         >
           <div className="flex flex-col gap-2">
+            <VoiceNoteButton onResult={applyVoice} />
+            {voice && (
+              <VoiceSummary
+                voice={voice}
+                label={voice.locationId ? locationLabel(places.find((p) => p.id === voice.locationId)?.path, places) : null}
+                placeLabel={(id) => locationLabel(places.find((p) => p.id === id)?.path, places)}
+                picked={location}
+                onPick={(id) => {
+                  setLocation(id)
+                  setPoint(null)
+                }}
+              />
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2">
             <Label>{tr('Где')}</Label>
             <LocationPicker
               projectId={projectId}
@@ -123,6 +161,7 @@ export function FieldNoteSheet({ projectId, open, onOpenChange }: { projectId: s
               onChange={(id) => {
                 setLocation(id)
                 setPoint(null) // точка относится к схеме прежнего места
+                setVoice(null) // место выбрали руками — подсказка про сказанное больше не нужна
               }}
             />
             {location && schemesReady && (
@@ -191,5 +230,71 @@ export function FieldNoteSheet({ projectId, open, onOpenChange }: { projectId: s
         {pointOpen && location && <SchemePointDialog locationId={location} value={point} onClose={() => setPointOpen(false)} onSave={setPoint} />}
       </SheetContent>
     </Sheet>
+  )
+}
+
+/** Что поняли из сказанного: выбранное место, варианты на выбор или почему место не выбрали. */
+function VoiceSummary({
+  voice,
+  label,
+  placeLabel,
+  picked,
+  onPick,
+}: {
+  voice: VoiceParse
+  label: string | null
+  placeLabel: (id: string) => string
+  picked: string | null
+  onPick: (id: string) => void
+}) {
+  if (voice.choices.length > 0) {
+    return (
+      <div className="flex flex-col gap-2 text-sm" aria-live="polite">
+        <p className="flex items-start gap-2 text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>{tr('Этаж {{floor}} и номер {{room}} не сходятся. Что вы имели в виду?', { floor: voice.floor, room: voice.room })}</span>
+        </p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={tr('Место по голосу')}>
+          {voice.choices.map((c) => (
+            <Button
+              key={c.id}
+              type="button"
+              variant={picked === c.id ? 'default' : 'outline'}
+              aria-pressed={picked === c.id}
+              title={placeLabel(c.id)}
+              className="h-auto min-h-11 flex-col items-start gap-0 px-3 py-1.5 text-left max-sm:flex-1"
+              onClick={() => onPick(c.id)}
+            >
+              <span className="font-semibold">{c.room ? tr('Номер {{room}}', { room: c.room }) : tr('Этаж {{floor}}', { floor: c.floor })}</span>
+              <span className="text-xs font-normal opacity-80">{c.room ? tr('этаж {{floor}}', { floor: c.floor }) : tr('без номера')}</span>
+            </Button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  const warn = voice.roomNotFound
+      ? tr('Номера {{room}} в проекте нет. Выберите место вручную.', { room: voice.room })
+      : voice.roomAmbiguous
+        ? tr('Номер {{room}} есть в нескольких корпусах. Выберите место вручную.', { room: voice.room })
+        : voice.floorAmbiguous
+          ? tr('Этаж {{floor}} есть в нескольких корпусах. Выберите место вручную.', { floor: voice.floor })
+          : null
+  if (!label && !warn) return null
+  return (
+    <div className="flex flex-col gap-1 text-sm" aria-live="polite">
+      {label && (
+        <p className="flex items-start gap-2">
+          <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span>{tr('Место по голосу: {{place}}', { place: label })}</span>
+        </p>
+      )}
+      {warn && (
+        <p className="flex items-start gap-2 text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>{warn}</span>
+        </p>
+      )}
+    </div>
   )
 }

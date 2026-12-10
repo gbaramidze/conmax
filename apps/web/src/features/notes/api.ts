@@ -14,6 +14,8 @@ export interface NoteFile {
   size_bytes: number
   storage_key: string
   status: string
+  /** `thumb: true` — рядом лежит уменьшенная копия `<ключ>.thumb.jpg` (см. features/documents/thumbs) */
+  meta?: { thumb?: boolean } | null
 }
 
 /** Заметка с площадки: комментарий к месту + адресат, статус и связь с задачей (таблица field_notes). */
@@ -40,7 +42,7 @@ export interface NoteRow {
 
 const NOTE_COLUMNS =
   'comment_id, status, created_at, resolved_at, location_id, task_id, author_id, addressee_user_id, addressee_org_id, ' +
-  'comment:comments!comment_id(body_text, edited_at, visibility, attachments(file:files(id, name, mime, size_bytes, storage_key, status))), ' +
+  'comment:comments!comment_id(body_text, edited_at, visibility, attachments(file:files(id, name, mime, size_bytes, storage_key, status, meta))), ' +
   'scheme_x, scheme_y, scheme_file:files!scheme_file_id(storage_key, mime), scheme_version:document_versions!scheme_version_id(file:files!file_id(storage_key, mime), preview:files!preview_file_id(storage_key, mime)), ' +
   'author:users!author_id(id, full_name), addressee:users!addressee_user_id(id, full_name), org:organizations!addressee_org_id(id, name), task:tasks!task_id(key)'
 
