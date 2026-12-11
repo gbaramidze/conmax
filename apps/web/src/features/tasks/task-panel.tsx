@@ -16,7 +16,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ActivityFeed } from '@/features/activity/activity-feed'
 import { useAuth } from '@/features/auth/auth-provider'
-import { flattenTree, locationLabel, locationsQuery } from '@/features/locations/api'
+import { locationLabel, locationsQuery } from '@/features/locations/api'
+import { LocationTreeSelect } from '@/features/locations/location-tree-select'
 import { WatchButton } from '@/features/notifications/watch-button'
 import { UserAvatar } from '@/features/profile/avatar'
 import { myPermissionsQuery, projectMembersQuery } from '@/features/projects/api'
@@ -144,19 +145,6 @@ export function TaskPanel({ task, projectId, layout = 'sheet' }: { task: TaskRow
       })),
     ],
     [disciplineRows],
-  )
-  const locationOptions: FacetOption[] = useMemo(
-    () => [
-      ...(task.type === 'punch' ? [] : [{ value: 'none', label: tr('Без места'), special: true }]), // у замечания место обязательно
-      ...flattenTree(locationRows ?? []).map((n) => ({
-        value: n.id,
-        label: n.name,
-        depth: n.depth,
-        keywords: `${n.code} ${n.path}`,
-        prefix: <span className="ident text-muted-foreground">{n.code}</span>,
-      })),
-    ],
-    [locationRows, task.type],
   )
 
   const due = dueInfo(task)
@@ -351,14 +339,13 @@ export function TaskPanel({ task, projectId, layout = 'sheet' }: { task: TaskRow
             </Prop>
 
             <Prop label={tr('Место')}>
-              <FacetPicker
+              <LocationTreeSelect
+                projectId={projectId}
                 title={tr('Место')}
-                searchPlaceholder={tr('Название или код помещения')}
-                options={locationOptions}
-                selected={[task.location_id ?? 'none']}
+                value={task.location_id}
+                noneLabel={task.type === 'punch' ? undefined : tr('Без места')} // у замечания место обязательно
                 disabled={!canEdit}
-                onChange={(v) => {
-                  const next = v[0] === 'none' || !v[0] ? null : v[0]
+                onChange={(next) => {
                   if (next === null && task.type === 'punch') return void toast.error(tr('У замечания должно быть место.'))
                   if (next !== task.location_id) patch.mutate({ location_id: next })
                 }}

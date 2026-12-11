@@ -7698,5 +7698,8 @@
  "Исполнитель: {{name}}. Изменить": "Assignee: {{name}}. Change",
  "Назначить исполнителя пункта «{{title}}»": "Assign the item \"{{title}}\"",
  "Вам назначили пункт чек-листа «{{p1}}» ({{p2}})": "You were assigned the checklist item \"{{p1}}\" ({{p2}})",
- "(вы)": "(you)"
+ "(вы)": "(you)",
+ "Свернуть {{name}}": "Collapse {{name}}",
+ "Раскрыть {{name}}": "Expand {{name}}",
+ "В проекте пока нет мест.": "This project has no places yet."
 }
