@@ -1,7 +1,7 @@
 import { tr } from '@/lib/tr'
 import { Check, Search } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ResponsivePicker, useFullscreenPicker } from '@/components/responsive-picker'
 import { cn } from '@/lib/utils'
 
 export interface FacetOption {
@@ -48,6 +48,7 @@ export function FacetPicker({
   footer?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const full = useFullscreenPicker()
   const [query, setQuery] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -85,24 +86,25 @@ export function FacetPicker({
   }
 
   return (
-    <Popover
+    <ResponsivePicker
       open={open}
       onOpenChange={(v) => {
-        setOpen(v)
+        setOpen(v && !disabled)
         if (!v) setQuery('')
       }}
+      title={title ?? searchPlaceholder}
+      align={align}
+      contentClassName="flex w-72 flex-col gap-1 p-1.5"
+      onKeyDown={onKeyDown}
+      trigger={trigger}
     >
-      <PopoverTrigger asChild disabled={disabled}>
-        {trigger}
-      </PopoverTrigger>
-      <PopoverContent align={align} className="flex w-72 flex-col gap-1 p-1.5" onKeyDown={onKeyDown}>
-        {title && <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">{title}</p>}
+        {title && !full && <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">{title}</p>}
         {searchable && (
-          <label className="flex items-center gap-2 rounded-md border px-2 focus-within:border-ring">
+          <label className="flex shrink-0 items-center gap-2 rounded-md border px-2 focus-within:border-ring">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <input
-              autoFocus
-              className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              autoFocus={!full}
+              className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:h-9 md:text-sm"
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
               value={query}
@@ -117,7 +119,7 @@ export function FacetPicker({
             />
           </label>
         )}
-        <div ref={listRef} role="listbox" aria-multiselectable={multiple} className="max-h-72 overflow-y-auto">
+        <div ref={listRef} role="listbox" aria-multiselectable={multiple} className={cn('overflow-y-auto overscroll-contain', full ? 'min-h-0 flex-1' : 'max-h-72')}>
           {shown.map((o, i) => {
             const isOn = chosen.has(o.value)
             const divider = i > 0 && shown[i - 1]!.special && !o.special
@@ -130,7 +132,7 @@ export function FacetPicker({
                 aria-selected={isOn}
                 onClick={() => toggle(o.value)}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent',
+                  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent max-md:min-h-11',
                   divider && 'mt-1 border-t pt-2',
                   o.special && 'text-muted-foreground',
                 )}
@@ -163,7 +165,6 @@ export function FacetPicker({
           </button>
         )}
         {footer}
-      </PopoverContent>
-    </Popover>
+    </ResponsivePicker>
   )
 }

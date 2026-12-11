@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ResponsivePicker, useFullscreenPicker } from '@/components/responsive-picker'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
 
@@ -44,6 +44,7 @@ export function SearchSelect({
   size?: 'default' | 'sm'
 }) {
   const [open, setOpen] = useState(false)
+  const full = useFullscreenPicker()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const listId = useId()
@@ -87,8 +88,12 @@ export function SearchSelect({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <ResponsivePicker
+      open={open}
+      onOpenChange={setOpen}
+      title={ariaLabel}
+      contentClassName="w-[var(--radix-popover-trigger-width)] min-w-72 p-0"
+      trigger={
         <button
           type="button"
           id={id}
@@ -111,12 +116,12 @@ export function SearchSelect({
           )}
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0" align="start">
-        <div className="flex items-center gap-2 border-b px-3">
+      }
+    >
+        <div className={cn('flex items-center gap-2 px-3', full ? 'shrink-0 rounded-md border focus-within:border-ring' : 'border-b')}>
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
-            autoFocus
+            autoFocus={!full}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKey}
@@ -125,7 +130,7 @@ export function SearchSelect({
             aria-controls={listId}
             aria-label={tr('Поиск')}
             placeholder={tr('Поиск')}
-            className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none"
+            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm"
           />
           {query && (
             <button type="button" aria-label={tr('Очистить поиск')} onClick={() => setQuery('')} className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted">
@@ -133,7 +138,7 @@ export function SearchSelect({
             </button>
           )}
         </div>
-        <div ref={list} id={listId} role="listbox" aria-label={ariaLabel} className="max-h-[min(20rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto overscroll-contain py-1">
+        <div ref={list} id={listId} role="listbox" aria-label={ariaLabel} className={cn('overflow-y-auto overscroll-contain py-1', full ? 'min-h-0 flex-1' : 'max-h-[min(20rem,calc(var(--radix-popover-content-available-height)-3rem))]')}>
           {rows.length === 0 ? (
             <p className="px-3 py-4 text-center text-sm text-muted-foreground">{tr('Ничего не найдено')}</p>
           ) : (
@@ -146,7 +151,7 @@ export function SearchSelect({
                 data-i={i}
                 onClick={() => pick(o.value)}
                 onMouseEnter={() => setActive(i)}
-                className={cn('flex min-h-12 w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm outline-none', i === active && 'bg-muted')}
+                className={cn('flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm outline-none', full ? 'min-h-14 rounded-md' : 'min-h-12', i === active && 'bg-muted')}
               >
                 {o.avatar}
                 <span className="min-w-0 flex-1">
@@ -158,7 +163,6 @@ export function SearchSelect({
             ))
           )}
         </div>
-      </PopoverContent>
-    </Popover>
+    </ResponsivePicker>
   )
 }

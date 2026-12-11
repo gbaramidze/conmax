@@ -79,7 +79,7 @@ export function TopBar() {
 }
 
 const tab =
-  'relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ' +
+  'relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs leading-tight text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ' +
   'data-[status=active]:font-medium data-[status=active]:text-foreground ' +
   "data-[status=active]:before:absolute data-[status=active]:before:inset-x-4 data-[status=active]:before:top-0 data-[status=active]:before:h-[3px] data-[status=active]:before:rounded-b data-[status=active]:before:bg-signal data-[status=active]:before:content-['']"
 

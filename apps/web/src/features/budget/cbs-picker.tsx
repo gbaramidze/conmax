@@ -2,7 +2,7 @@ import { tr } from '@/lib/tr'
 import { currentLocale } from '@/lib/i18n'
 import { Check, ChevronDown, ChevronRight, ChevronsUpDown, Search } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ResponsivePicker, useFullscreenPicker } from '@/components/responsive-picker'
 import { cn } from '@/lib/utils'
 import type { CbsItem } from './api'
 import { itemLabel } from './lookahead-model'
@@ -38,6 +38,7 @@ export function CbsPicker({
   className?: string
 }) {
   const [open, setOpen] = useState(false)
+  const full = useFullscreenPicker()
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   // -1 — курсор ещё не двигали: стоит на первом совпадении поиска (или на первой строке)
@@ -142,8 +143,13 @@ export function CbsPicker({
   }
 
   return (
-    <Popover open={open} onOpenChange={openPicker}>
-      <PopoverTrigger asChild>
+    <ResponsivePicker
+      open={open}
+      onOpenChange={openPicker}
+      title={tr('Статья бюджета')}
+      contentClassName="w-[max(var(--radix-popover-trigger-width),24rem)] max-w-[calc(100vw-2rem)] p-0"
+      onKeyDown={onKey}
+      trigger={
         <button
           id={id}
           type="button"
@@ -169,12 +175,12 @@ export function CbsPicker({
           </span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[max(var(--radix-popover-trigger-width),24rem)] max-w-[calc(100vw-2rem)] p-0" onKeyDown={onKey}>
-        <div className="flex items-center gap-2 border-b px-3">
+      }
+    >
+        <div className={cn('flex items-center gap-2 px-3', full ? 'shrink-0 rounded-md border focus-within:border-ring' : 'border-b')}>
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
-            autoFocus
+            autoFocus={!full}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -182,10 +188,10 @@ export function CbsPicker({
             }}
             placeholder={tr('Поиск по коду или названию')}
             aria-label={tr('Поиск статьи')}
-            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:h-10 md:text-sm"
           />
         </div>
-        <div ref={listRef} role="listbox" aria-label={tr('Статьи бюджета')} className="max-h-80 overflow-y-auto py-1">
+        <div ref={listRef} role="listbox" aria-label={tr('Статьи бюджета')} className={cn('overflow-y-auto overscroll-contain py-1', full ? 'min-h-0 flex-1' : 'max-h-80')}>
           {options.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">{tr('Ничего не найдено')}</p>}
           {options.map((o, i) => {
             const active = i === cursor
@@ -250,9 +256,8 @@ export function CbsPicker({
             )
           })}
         </div>
-        <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{tr('↑ ↓ — выбор строки, → ← — раскрыть раздел, Enter — выбрать')}</p>
-      </PopoverContent>
-    </Popover>
+        {!full && <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{tr('↑ ↓ — выбор строки, → ← — раскрыть раздел, Enter — выбрать')}</p>}
+    </ResponsivePicker>
   )
 }
 

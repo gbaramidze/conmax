@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ResponsivePicker, useFullscreenPicker } from '@/components/responsive-picker'
 import { flattenTree, locationLabel, locationsQuery, type LocationNode } from '@/features/locations/api'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
@@ -62,6 +62,7 @@ export function LocationTreeSelect({
   }, [nodes])
 
   const [open, setOpen] = useState(false)
+  const full = useFullscreenPicker()
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const browseExpanded = useRef<Set<string>>(new Set())
@@ -222,9 +223,14 @@ export function LocationTreeSelect({
   const label = selected ? locationLabel(selected.path, locationRows) : null
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild disabled={disabled}>
-        {trigger ?? (
+    <ResponsivePicker
+      open={open}
+      onOpenChange={(o) => setOpen(o && !disabled)}
+      title={title ?? ariaLabel}
+      align={align}
+      contentClassName="flex w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[calc(100vw-1rem)] flex-col gap-1 p-1.5"
+      trigger={
+        trigger ?? (
           <button
             type="button"
             disabled={disabled}
@@ -248,14 +254,14 @@ export function LocationTreeSelect({
             )}
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
-        )}
-      </PopoverTrigger>
-      <PopoverContent align={align} className="flex w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[calc(100vw-1rem)] flex-col gap-1 p-1.5">
-        {title && <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">{title}</p>}
-        <label className="flex items-center gap-2 rounded-md border px-2 focus-within:border-ring">
+        )
+      }
+    >
+        {title && !full && <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">{title}</p>}
+        <label className="flex shrink-0 items-center gap-2 rounded-md border px-2 focus-within:border-ring">
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
-            autoFocus
+            autoFocus={!full}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKey}
@@ -264,7 +270,7 @@ export function LocationTreeSelect({
             aria-controls={treeId}
             aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
-            className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:h-9 md:text-sm"
           />
           {query && (
             <button type="button" aria-label={tr('Очистить поиск')} onClick={() => setQuery('')} className="grid size-7 place-items-center rounded text-muted-foreground hover:bg-muted">
@@ -278,7 +284,7 @@ export function LocationTreeSelect({
           id={treeId}
           role="tree"
           aria-label={ariaLabel}
-          className="max-h-[min(24rem,calc(var(--radix-popover-content-available-height)-5rem))] overflow-y-auto overscroll-contain"
+          className={cn('overflow-y-auto overscroll-contain', full ? 'min-h-0 flex-1' : 'max-h-[min(24rem,calc(var(--radix-popover-content-available-height)-5rem))]')}
         >
           {shown.map((r, i) => {
             if (!r.node) {
@@ -290,7 +296,7 @@ export function LocationTreeSelect({
                   aria-selected={value === null}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(null)}
-                  className={cn('mb-1 flex min-h-9 cursor-pointer items-center gap-2 rounded-md border-b px-2 text-sm text-muted-foreground', i === active && 'bg-accent')}
+                  className={cn('mb-1 flex min-h-11 cursor-pointer md:min-h-9 items-center gap-2 rounded-md border-b px-2 text-sm text-muted-foreground', i === active && 'bg-accent')}
                 >
                   <span className="min-w-0 flex-1 truncate">{noneLabel}</span>
                   {value === null && <Check className="size-4 shrink-0 text-foreground" aria-hidden />}
@@ -311,7 +317,7 @@ export function LocationTreeSelect({
                 aria-selected={isSel}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(n.id)}
-                className={cn('flex min-h-9 cursor-pointer items-center gap-1 rounded-md pr-2 text-sm', i === active && 'bg-accent', isSel && 'font-medium')}
+                className={cn('flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-2 text-sm md:min-h-9', i === active && 'bg-accent', isSel && 'font-medium')}
                 style={{ paddingLeft: 4 + r.depth * 16 }}
               >
                 {kids > 0 ? (
@@ -324,12 +330,12 @@ export function LocationTreeSelect({
                       setNodeOpen(n.id, !isOpen)
                       setActive(i)
                     }}
-                    className="grid size-7 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="grid size-10 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground md:size-7"
                   >
                     <ChevronRight className={cn('size-4 transition-transform', isOpen && 'rotate-90')} aria-hidden />
                   </button>
                 ) : (
-                  <span className="size-7 shrink-0" aria-hidden />
+                  <span className="size-10 shrink-0 md:size-7" aria-hidden />
                 )}
                 <span className={cn('ident shrink-0 text-muted-foreground', r.match && 'text-foreground')}>{n.code}</span>
                 <span className={cn('min-w-0 flex-1 truncate', r.dim && 'text-muted-foreground')}>{n.name}</span>
@@ -342,7 +348,6 @@ export function LocationTreeSelect({
           {!q && nodes.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{tr('В проекте пока нет мест.')}</p>}
           {overflow && <p className="px-2 py-2 text-xs text-muted-foreground">{tr('Показаны первые {{n}}. Уточните поиск.', { n: RENDER_LIMIT })}</p>}
         </div>
-      </PopoverContent>
-    </Popover>
+    </ResponsivePicker>
   )
 }

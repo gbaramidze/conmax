@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ResponsivePicker, useFullscreenPicker } from '@/components/responsive-picker'
 import { UserAvatar } from '@/features/profile/avatar'
 import {
   createLabel,
@@ -41,21 +41,41 @@ export function PickerPopover({
   onBack?: () => void
   className?: string
 }) {
+  const full = useFullscreenPicker()
+  // окно может быть и неуправляемым (open не передан)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const isOpen = open ?? ownOpen
+  const setIsOpen = (v: boolean) => {
+    if (open === undefined) setOwnOpen(v)
+    onOpenChange?.(v)
+  }
+  const back = onBack && (
+    <Button type="button" variant="ghost" size={full ? 'icon' : 'icon-sm'} className={full ? 'size-11' : 'absolute left-0'} aria-label={tr('Назад')} onClick={onBack}>
+      <ChevronLeft />
+    </Button>
+  )
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className={cn('w-[304px] p-3', className)} onOpenAutoFocus={(e) => e.preventDefault()}>
-        <div className="relative mb-3 flex h-8 items-center justify-center">
-          {onBack && (
-            <Button type="button" variant="ghost" size="icon-sm" className="absolute left-0" aria-label={tr('Назад')} onClick={onBack}>
-              <ChevronLeft />
-            </Button>
-          )}
-          <h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
-        </div>
-        {children}
-      </PopoverContent>
-    </Popover>
+    <ResponsivePicker
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      title={title}
+      trigger={trigger}
+      contentClassName={cn('w-[304px] p-3', className)}
+      focusOnOpen={false}
+      headerStart={back}
+    >
+      {full ? (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">{children}</div>
+      ) : (
+        <>
+          <div className="relative mb-3 flex h-8 items-center justify-center">
+            {back}
+            <h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
+          </div>
+          {children}
+        </>
+      )}
+    </ResponsivePicker>
   )
 }
 
