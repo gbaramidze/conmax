@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { CompareScreen } from '@/features/documents/compare/compare-view'
 import { projectByCodeQuery } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Detail / Record»: две версии вверху, что изменилось — ниже. a — «было», b — «стало» (id версий документов)
 export const Route = createFileRoute('/_app/projects/$code/compare')({
@@ -15,7 +16,7 @@ export const Route = createFileRoute('/_app/projects/$code/compare')({
     const project = await queryClient.ensureQueryData(projectByCodeQuery(params.code))
     if (!project) throw notFound()
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="dashboard" label={tr('Загружаем…')} />,
   component: ComparePage,
 })
 

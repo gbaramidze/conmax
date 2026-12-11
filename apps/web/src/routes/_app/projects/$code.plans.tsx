@@ -10,6 +10,7 @@ import { documentsQuery } from '@/features/documents/api'
 import { locationLabel, locationsQuery } from '@/features/locations/api'
 import { isPlanDocument, needsPreview, pinsQuery } from '@/features/plans/api'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Index»: планы и чертежи проекта, которые можно открыть и отметить на них замечания
 export const Route = createFileRoute('/_app/projects/$code/plans')({
@@ -23,7 +24,7 @@ export const Route = createFileRoute('/_app/projects/$code/plans')({
       queryClient.ensureQueryData(myPermissionsQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем планы…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="cards" label={tr('Загружаем планы…')} />,
   component: PlansPage,
 })
 

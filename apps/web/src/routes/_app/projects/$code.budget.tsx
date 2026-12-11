@@ -11,6 +11,7 @@ import { BudgetSummary } from '@/features/budget/summary'
 import { useBudget } from '@/features/budget/use-budget'
 import { AllocateTab } from '@/features/budget/works'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Аналитика / Отчёт» с вкладками: сводка, статьи и версии, раскладка по месяцам, договоры, факт, распределение по работам
 export const Route = createFileRoute('/_app/projects/$code/budget')({
@@ -31,7 +32,7 @@ export const Route = createFileRoute('/_app/projects/$code/budget')({
       queryClient.ensureQueryData(budgetSettingsQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем бюджет…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="dashboard" label={tr('Загружаем бюджет…')} />,
   component: BudgetPage,
 })
 

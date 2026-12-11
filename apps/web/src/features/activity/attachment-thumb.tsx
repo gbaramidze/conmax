@@ -4,7 +4,7 @@ import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { formatBytes, openFile, signedUrlQuery } from '@/features/activity/api'
-import { ImageViewer } from '@/features/activity/image-viewer'
+import { ImageViewer, type ViewerCaption } from '@/features/activity/image-viewer'
 
 interface FileInfo {
   name: string
@@ -17,7 +17,7 @@ interface FileInfo {
  * Фото — миниатюрой: по нажатию открывается просмотр в приложении (на весь экран, без новой вкладки). Если передан `group`
  * (все файлы заметки или комментария), в просмотре можно листать остальные фото. Прочие файлы — строкой с именем и размером.
  */
-export function AttachmentThumb({ file, group }: { file: FileInfo; group?: FileInfo[] }) {
+export function AttachmentThumb({ file, group, caption }: { file: FileInfo; group?: FileInfo[]; caption?: ViewerCaption }) {
   const isImage = file.mime.startsWith('image/')
   const { data: url } = useQuery({ ...signedUrlQuery(file.storage_key), enabled: isImage })
   const [viewing, setViewing] = useState(false)
@@ -40,7 +40,7 @@ export function AttachmentThumb({ file, group }: { file: FileInfo; group?: FileI
             <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{tr('Фото…')}</span>
           )}
         </button>
-        {viewing && <ImageViewer files={images} start={start} onClose={() => setViewing(false)} />}
+        {viewing && <ImageViewer files={images} start={start} caption={caption} onClose={() => setViewing(false)} />}
       </>
     )
   }

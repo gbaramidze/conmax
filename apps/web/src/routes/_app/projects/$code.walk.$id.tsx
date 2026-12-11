@@ -40,6 +40,7 @@ import {
   type WorkItemRow,
 } from '@/features/volumes/api'
 import { VerdictBadge } from '@/features/volumes/badges'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Форма»: пошаговое заполнение чек-листа ожидаемых работ
 export const Route = createFileRoute('/_app/projects/$code/walk/$id')({
@@ -58,7 +59,7 @@ export const Route = createFileRoute('/_app/projects/$code/walk/$id')({
     ])
   },
   notFoundComponent: () => <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">{tr('Обход не найден или у вас нет к нему доступа.')}</p>,
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем обход…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="detail" label={tr('Загружаем обход…')} />,
   component: WalkPage,
 })
 
@@ -366,7 +367,8 @@ function ItemCard({
       )}
 
       {!readOnly && !result && mode === null && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 [&>button]:h-auto [&>button]:min-h-10 [&>button]:whitespace-normal [&>button]:py-2 [&>button]:leading-tight">
+          {/* три кнопки в ряд на телефоне: длинные грузинские подписи переносятся на вторую строку */}
           <Button type="button" onClick={() => { setMode('progress'); setQty('') }}>{tr('Сделано')}</Button>
           <Button type="button" variant="outline" disabled={save.isPending} onClick={() => save.mutate({ result: 'no_work' })}>{tr('Не работали')}</Button>
           <Button type="button" variant="outline" onClick={() => setMode('blocked')}>{tr('Не удалось')}</Button>

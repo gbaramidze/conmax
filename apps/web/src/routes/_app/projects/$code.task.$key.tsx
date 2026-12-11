@@ -8,6 +8,7 @@ import { activityLoader } from '@/features/activity/loader'
 import { projectByCodeQuery } from '@/features/projects/api'
 import { DEFAULT_TASK_SEARCH, taskByKeyQuery } from '@/features/tasks/api'
 import { TaskPanel } from '@/features/tasks/task-panel'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Detail / Record»: вся задача на отдельной странице (та же карточка, что и в боковой панели)
 export const Route = createFileRoute('/_app/projects/$code/task/$key')({
@@ -22,7 +23,7 @@ export const Route = createFileRoute('/_app/projects/$code/task/$key')({
       <p className="text-sm text-muted-foreground">{tr('Возможно, она удалена или у вас нет к ней доступа.')}</p>
     </div>
   ),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем задачу…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="detail" label={tr('Загружаем задачу…')} />,
   component: TaskPage,
 })
 

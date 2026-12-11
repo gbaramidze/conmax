@@ -31,6 +31,7 @@ import {
 } from '@/features/notifications/api'
 import { NotePhotoThumb } from '@/features/notes/note-photo'
 import { DEFAULT_TASK_SEARCH } from '@/features/tasks/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Inbox»: очередь, упорядоченная по времени, вкладки по смыслу
 export const Route = createFileRoute('/_app/inbox')({
@@ -38,7 +39,7 @@ export const Route = createFileRoute('/_app/inbox')({
   loaderDeps: ({ search }) => ({ tab: search.tab }),
   loader: ({ context: { queryClient }, deps }) =>
     Promise.all([queryClient.ensureQueryData(notificationsQuery(deps.tab)), queryClient.ensureQueryData(notificationCountsQuery)]),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем уведомления…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем уведомления…')} />,
   component: InboxPage,
 })
 

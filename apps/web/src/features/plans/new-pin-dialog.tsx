@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { SearchSelect } from '@/components/search-select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -13,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { createTaskOnPlan } from '@/features/plans/api'
 import type { PlanSpot } from '@/features/plans/plan-canvas'
 import { projectMembersQuery } from '@/features/projects/api'
+import { memberOptions } from '@/features/projects/member-options'
 import { PRIORITY_LABELS, TASK_TYPE_LABELS } from '@/features/tasks/api'
 
 const NONE = '__none__'
@@ -160,15 +162,7 @@ export function NewPinDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
               <Label htmlFor="pin-assignee">{tr('Исполнитель')}</Label>
-              <Select value={assignee} onValueChange={setAssignee}>
-                <SelectTrigger id="pin-assignee" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-72">
-                  <SelectItem value={NONE}>{tr('Не назначен')}</SelectItem>
-                  {(members ?? []).map((m) => (m.user ? <SelectItem key={m.user.id} value={m.user.id}>{m.user.full_name}</SelectItem> : null))}
-                </SelectContent>
-              </Select>
+              <SearchSelect id="pin-assignee" value={assignee === NONE ? '' : assignee} onChange={(v) => setAssignee(v || NONE)} options={memberOptions(members)} noneLabel={tr('Не назначен')} ariaLabel={tr('Исполнитель')} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="pin-due">{tr('Срок')}</Label>

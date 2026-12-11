@@ -35,11 +35,12 @@ import { pendingForMeQuery } from '@/features/signatures/api'
 
 export const Route = createFileRoute('/_app/profile')({
   loader: ({ context: { queryClient } }) => queryClient.ensureQueryData(myProfileQuery),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Открываем профиль…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="detail" label={tr('Открываем профиль…')} />,
   component: ProfilePage,
 })
 
 import { TwoFactorSection } from '@/features/auth/two-factor'
+import { PageSkeleton } from '@/components/page-skeleton'
 const cardClass = 'flex flex-col gap-4 rounded-lg border bg-card p-4 shadow-soft sm:p-5'
 
 function ProfilePage() {

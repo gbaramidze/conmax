@@ -244,6 +244,7 @@ export function PeoplePicker({
   onToggle,
   trigger,
   title = tr('Участники'),
+  single = false,
 }: {
   people: BoardPerson[]
   /** Люди проекта не с доски: перед тем как позвать, предупреждаем, что им откроется доска (только их колонки и карточки) */
@@ -252,8 +253,11 @@ export function PeoplePicker({
   onToggle: (userId: string, on: boolean) => Promise<void> | void
   trigger: ReactNode
   title?: string
+  /** Выбор одного человека (исполнитель пункта): окно закрывается сразу после выбора */
+  single?: boolean
 }) {
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
   const n = q.trim().toLowerCase()
   const match = (p: BoardPerson) => !n || p.full_name.toLowerCase().includes(n) || (p.hint ?? '').toLowerCase().includes(n)
   const shown = people.filter(match)
@@ -272,6 +276,7 @@ export function PeoplePicker({
           aria-checked={on}
           onClick={() => {
             if (!on && guestIds.has(p.id) && !window.confirm(guestWarning(p.full_name))) return
+            if (single) setOpen(false)
             void onToggle(p.id, !on)
           }}
           className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
@@ -287,7 +292,7 @@ export function PeoplePicker({
     )
   }
   return (
-    <PickerPopover trigger={trigger} title={title}>
+    <PickerPopover trigger={trigger} title={title} open={open} onOpenChange={setOpen}>
       <div className="flex flex-col gap-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

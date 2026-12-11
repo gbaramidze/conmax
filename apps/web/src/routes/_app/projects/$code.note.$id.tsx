@@ -21,6 +21,7 @@ import { EditNoteDialog, useNoteEditMinutes } from '@/features/notes/edit-note'
 import { NoteToTaskDialog } from '@/features/notes/to-task-dialog'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Карточка заметки с площадки: что и где, фото, кому адресована, обсуждение, создание задачи
 export const Route = createFileRoute('/_app/projects/$code/note/$id')({
@@ -36,7 +37,7 @@ export const Route = createFileRoute('/_app/projects/$code/note/$id')({
       activityLoader(queryClient, { type: 'field_note', id: params.id }),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем заметку…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="detail" label={tr('Загружаем заметку…')} />,
   notFoundComponent: () => {
     const { code } = Route.useParams()
     return (
@@ -171,7 +172,7 @@ function NotePage() {
           <ul className="flex flex-wrap gap-2">
             {photos.map((f) => (
               <li key={f.id}>
-                <AttachmentThumb file={f} group={photos} />
+                <AttachmentThumb file={f} group={photos} caption={{ title: loc ? locationLabel(loc.path, locations) : tr('Заметка'), text: n.comment?.body_text }} />
               </li>
             ))}
           </ul>

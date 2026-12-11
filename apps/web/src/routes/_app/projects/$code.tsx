@@ -17,6 +17,7 @@ import {
   projectKindLabel,
   projectStatusLabel,
 } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 export const Route = createFileRoute('/_app/projects/$code')({
   loader: async ({ context: { queryClient }, params }) => {
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/_app/projects/$code')({
     if (!project) throw notFound()
     await queryClient.ensureQueryData(myPermissionsQuery(project.id))
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем проект…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="project" label={tr('Загружаем проект…')} />,
   notFoundComponent: () => (
     <div className="flex flex-col items-start gap-3 rounded-lg border bg-card p-6">
       <p className="font-medium">{tr('Проект не найден')}</p>

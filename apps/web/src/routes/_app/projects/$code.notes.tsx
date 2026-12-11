@@ -42,6 +42,7 @@ import { NotesShareDialog } from '@/features/notes/share-dialog'
 import { NoteStatsPanel, type StatPick } from '@/features/notes/stats-panel'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Состояние фильтров живёт в адресе: ссылкой на «открытые заметки подрядчика X» можно поделиться
 const searchSchema = z.object({
@@ -69,7 +70,7 @@ export const Route = createFileRoute('/_app/projects/$code/notes')({
       queryClient.ensureQueryData(meQuery),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем заметки…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем заметки…')} />,
   component: NotesPage,
 })
 
@@ -198,7 +199,7 @@ function NoteListRow({ n, code, locationPath, locationName, canToggle, isAuthor,
         <NoteMeta n={n} code={code} />
       </div>
       <div className="md:w-[10.5rem]">
-        <NotePhotoStrip photos={photos} max={3} compact />
+        <NotePhotoStrip photos={photos} caption={{ title: locationName, text: n.comment?.body_text }} max={3} compact />
       </div>
       <div className="flex gap-2 md:justify-end">
         {editMinutes !== null && (
@@ -240,7 +241,7 @@ function NoteCard({ n, code, locationPath, locationName, canToggle, isAuthor, pr
 
       {n.comment?.body_text && <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">{n.comment.body_text}</p>}
 
-      <NotePhotoStrip photos={photos} />
+      <NotePhotoStrip photos={photos} caption={{ title: locationName, text: n.comment?.body_text }} />
 
       <NoteMeta n={n} code={code} />
 

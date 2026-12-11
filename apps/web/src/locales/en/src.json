@@ -7689,5 +7689,14 @@
  "Номер {{room}}": "Room {{room}}",
  "Этаж {{floor}}": "Floor {{floor}}",
  "этаж {{floor}}": "floor {{floor}}",
- "без номера": "no room"
+ "без номера": "no room",
+ "Отметить этот пункт может только его исполнитель.": "Only the assignee can check this item.",
+ "Сменить исполнителя может он сам, автор карточки или тот, кто управляет доской.": "The assignee can be changed only by the assignee, the card author or a board manager.",
+ "Отметить может только исполнитель: {{name}}": "Only the assignee can check this: {{name}}",
+ "Исполнитель: {{name}}": "Assignee: {{name}}",
+ "Исполнитель пункта": "Item assignee",
+ "Исполнитель: {{name}}. Изменить": "Assignee: {{name}}. Change",
+ "Назначить исполнителя пункта «{{title}}»": "Assign the item \"{{title}}\"",
+ "Вам назначили пункт чек-листа «{{p1}}» ({{p2}})": "You were assigned the checklist item \"{{p1}}\" ({{p2}})",
+ "(вы)": "(you)"
 }

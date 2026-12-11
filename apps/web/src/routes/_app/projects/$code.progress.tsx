@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { JournalTab } from '@/features/progress/journal'
 import { ProgressEntryTab } from '@/features/progress/entry'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Форма / Список»: факт по работам графика и журнал дня
 export const Route = createFileRoute('/_app/projects/$code/progress')({
@@ -14,7 +15,7 @@ export const Route = createFileRoute('/_app/projects/$code/progress')({
     if (!project) return
     await queryClient.ensureQueryData(myPermissionsQuery(project.id))
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="dashboard" label={tr('Загружаем…')} />,
   component: ProgressPage,
 })
 

@@ -4,7 +4,7 @@ import { Images } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatBytes, signedUrlQuery } from '@/features/activity/api'
-import { ImageViewer } from '@/features/activity/image-viewer'
+import { ImageViewer, type ViewerCaption } from '@/features/activity/image-viewer'
 import { generateThumb, thumbUrlQuery } from '@/features/documents/thumbs'
 import type { NoteFile } from '@/features/notes/api'
 import { cn } from '@/lib/utils'
@@ -87,7 +87,7 @@ function Tile({ file, onClick, className, children, label }: { file: NoteFile; o
  * Последняя плитка при избытке показывает «+N» и открывает галерею со всеми фото; остальные — сразу просмотр на весь экран.
  * `compact` — маленькие квадраты для вида списком.
  */
-export function NotePhotoStrip({ photos, max = 4, compact = false }: { photos: NoteFile[]; max?: number; compact?: boolean }) {
+export function NotePhotoStrip({ photos, caption, max = 4, compact = false }: { photos: NoteFile[]; caption?: ViewerCaption; max?: number; compact?: boolean }) {
   const [viewing, setViewing] = useState<number | null>(null)
   const [gallery, setGallery] = useState(false)
   if (photos.length === 0) return null
@@ -115,14 +115,14 @@ export function NotePhotoStrip({ photos, max = 4, compact = false }: { photos: N
           )
         })}
       </ul>
-      {viewing !== null && <ImageViewer files={photos} start={viewing} onClose={() => setViewing(null)} />}
-      {gallery && <NoteGallery photos={photos} onClose={() => setGallery(false)} />}
+      {viewing !== null && <ImageViewer files={photos} start={viewing} caption={caption} onClose={() => setViewing(null)} />}
+      {gallery && <NoteGallery photos={photos} caption={caption} onClose={() => setGallery(false)} />}
     </>
   )
 }
 
 /** Все фото заметки сеткой; нажатие открывает просмотр на весь экран с листанием. */
-export function NoteGallery({ photos, onClose }: { photos: NoteFile[]; onClose: () => void }) {
+export function NoteGallery({ photos, caption, onClose }: { photos: NoteFile[]; caption?: ViewerCaption; onClose: () => void }) {
   const [viewing, setViewing] = useState<number | null>(null)
   return (
     <>
@@ -134,7 +134,7 @@ export function NoteGallery({ photos, onClose }: { photos: NoteFile[]; onClose: 
               {tr('Фото заметки')}
               <span className="font-normal tabular-nums text-muted-foreground">{photos.length}</span>
             </DialogTitle>
-            <DialogDescription>{tr('Нажмите на фото, чтобы открыть его на весь экран.')}</DialogDescription>
+            <DialogDescription>{caption?.title ?? tr('Нажмите на фото, чтобы открыть его на весь экран.')}</DialogDescription>
           </DialogHeader>
           <ul className="-mx-1 grid min-h-0 grid-cols-3 gap-2 overflow-y-auto px-1 pb-1 sm:grid-cols-4 md:grid-cols-5">
             {photos.map((f, i) => (
@@ -145,7 +145,7 @@ export function NoteGallery({ photos, onClose }: { photos: NoteFile[]; onClose: 
           </ul>
         </DialogContent>
       </Dialog>
-      {viewing !== null && <ImageViewer files={photos} start={viewing} onClose={() => setViewing(null)} />}
+      {viewing !== null && <ImageViewer files={photos} start={viewing} caption={caption} onClose={() => setViewing(null)} />}
     </>
   )
 }

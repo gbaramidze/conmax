@@ -28,6 +28,7 @@ import {
 } from '@/features/model/api'
 import type { ViewerFloor } from '@/features/model/building-viewer'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // three.js тяжёлый: грузим его только на этой странице
 const BuildingViewer = lazy(() => import('@/features/model/building-viewer').then((m) => ({ default: m.BuildingViewer })))
@@ -54,7 +55,7 @@ export const Route = createFileRoute('/_app/projects/$code/model')({
       queryClient.ensureQueryData(myPermissionsQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем 3D-модель…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="viewer" label={tr('Загружаем 3D-модель…')} />,
   component: ModelPage,
 })
 

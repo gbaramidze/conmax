@@ -16,7 +16,13 @@ export interface ViewerFile {
  * Просмотр фото прямо в приложении (а не в новой вкладке): на весь экран, стрелки и свайп листают фото той же заметки или комментария,
  * Esc или крестик закрывают, «Открыть оригинал» — исходный файл в отдельной вкладке (если нужен зум браузера или сохранение).
  */
-export function ImageViewer({ files, start = 0, onClose }: { files: ViewerFile[]; start?: number; onClose: () => void }) {
+/** Подпись вместо имени файла: к чему относится фото (место: этаж › номер) и текст заметки. */
+export interface ViewerCaption {
+  title: string
+  text?: string | null
+}
+
+export function ImageViewer({ files, start = 0, caption, onClose }: { files: ViewerFile[]; start?: number; caption?: ViewerCaption; onClose: () => void }) {
   const [index, setIndex] = useState(Math.min(Math.max(start, 0), files.length - 1))
   const file = files[index]
   const { data: url } = useQuery(signedUrlQuery(file.storage_key))
@@ -37,11 +43,12 @@ export function ImageViewer({ files, start = 0, onClose }: { files: ViewerFile[]
           if (e.key === 'ArrowRight') go(1)
         }}
       >
-        <DialogTitle className="sr-only">{file.name}</DialogTitle>
+        <DialogTitle className="sr-only">{caption?.title ?? file.name}</DialogTitle>
         <DialogDescription className="sr-only">{tr('Фото {{n}} из {{total}}', { n: index + 1, total: files.length })}</DialogDescription>
 
+        {/* absolute, а не h-full: окно — сетка, и h-full у высокого фото тянулось по фото, а не по окну — подпись снизу и стрелки посередине уезжали за край */}
         <div
-          className="relative flex h-full w-full touch-pan-y items-center justify-center"
+          className="absolute inset-0 flex touch-pan-y items-center justify-center"
           onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
           onTouchEnd={(e) => {
             const t = touch.current
@@ -73,15 +80,27 @@ export function ImageViewer({ files, start = 0, onClose }: { files: ViewerFile[]
           )}
 
           <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-gradient-to-t from-black/70 to-transparent px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-8 text-sm">
-            <span className="min-w-0 truncate text-white/90">
-              {files.length > 1 && <span className="mr-2 tabular-nums text-white/70">{index + 1} / {files.length}</span>}
-              {file.name}
-              {file.size_bytes !== undefined && <span className="ml-2 text-white/60">{formatBytes(file.size_bytes)}</span>}
-            </span>
+            {caption ? (
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="flex min-w-0 items-baseline gap-2">
+                  {files.length > 1 && <span className="shrink-0 tabular-nums text-white/70">{index + 1} / {files.length}</span>}
+                  {/* место не обрезаем в одну строку: на телефоне иначе пропадают этаж и номер в конце пути */}
+                  <span className="line-clamp-2 font-medium text-white">{caption.title}</span>
+                </span>
+                {caption.text && <span className="line-clamp-2 whitespace-pre-line break-words text-white/80">{caption.text}</span>}
+              </span>
+            ) : (
+              <span className="min-w-0 truncate text-white/90">
+                {files.length > 1 && <span className="mr-2 tabular-nums text-white/70">{index + 1} / {files.length}</span>}
+                {file.name}
+                {file.size_bytes !== undefined && <span className="ml-2 text-white/60">{formatBytes(file.size_bytes)}</span>}
+              </span>
+            )}
             {url && (
-              <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-white/90 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-white/60">
+              <a href={url} target="_blank" rel="noopener noreferrer" title={tr('Открыть оригинал')} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-white/90 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-white/60">
                 <ExternalLink className="size-4" aria-hidden />
-                {tr('Открыть оригинал')}
+                {/* на телефоне с подписью заметки место нужнее: там остаётся только значок */}
+                <span className={caption ? 'max-sm:sr-only' : undefined}>{tr('Открыть оригинал')}</span>
               </a>
             )}
           </div>

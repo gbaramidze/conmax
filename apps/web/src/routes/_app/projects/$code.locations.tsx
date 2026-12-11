@@ -44,6 +44,7 @@ import { LocationJump } from '@/features/locations/location-jump'
 import { typeColors } from '@/features/locations/type-colors'
 import { imageUrlsQuery, locationCoversQuery, typeCoversQuery } from '@/features/renders/api'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 export const Route = createFileRoute('/_app/projects/$code/locations')({
   loader: async ({ context: { queryClient }, params }) => {
@@ -51,7 +52,7 @@ export const Route = createFileRoute('/_app/projects/$code/locations')({
     if (!project) return
     await queryClient.ensureQueryData(locationsQuery(project.id))
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем структуру…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем структуру…')} />,
   component: LocationsPage,
 })
 

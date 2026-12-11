@@ -12,6 +12,7 @@ import { PersonReviews } from '@/features/staff/reviews'
 import { useStaffAccess } from '@/features/staff/ui'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 const TABS = ['profile', 'skills', 'reviews', 'notes'] as const
 type Tab = (typeof TABS)[number]
@@ -21,7 +22,7 @@ export const Route = createFileRoute('/_app/staff/$userId')({
   validateSearch: z.object({ tab: z.enum(TABS).optional().catch(undefined) }),
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.ensureQueryData(staffQuery), queryClient.ensureQueryData(myTenantPermissionsQuery), queryClient.ensureQueryData(skillsQuery)]),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем карточку…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="detail" label={tr('Загружаем карточку…')} />,
   component: EmployeePage,
 })
 

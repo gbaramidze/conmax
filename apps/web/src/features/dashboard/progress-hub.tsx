@@ -90,7 +90,8 @@ function Readiness({ data }: { data: DashboardData }) {
           <div className="h-full bg-primary" style={{ width: `${accepted}%` }} />
           {reported > accepted && <div className="h-full bg-primary/35" style={{ width: `${reported - accepted}%` }} title={tr('Заявлено, ждёт подтверждения')} />}
         </div>
-        <dl className="grid grid-cols-3 gap-x-2 gap-y-1 text-sm sm:gap-x-6">
+        {/* на телефоне три в ряд не помещаются: грузинские подписи длинные — плитки переходят на новую строку */}
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2 text-sm sm:grid-cols-3 sm:gap-x-6 sm:gap-y-1">
           <Fact label={tr('Заявлено')} value={fmtPercent(totals.reported)} hint={tr('с фактом, ждущим подтверждения')} />
           {/* проверки видит только внутренняя команда: подрядчику «0 проверено» выглядело бы как претензия */}
           {data.attention && (

@@ -26,6 +26,7 @@ import {
 } from '@/features/disciplines/api'
 import { myPermissionsQuery, projectByCodeQuery, projectMembersQuery } from '@/features/projects/api'
 import { DEFAULT_DISCIPLINE_STYLE, DISCIPLINE_STYLES } from '@/features/tasks/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Index»: дерево направлений проекта с руководителями
 export const Route = createFileRoute('/_app/projects/$code/disciplines')({
@@ -37,7 +38,7 @@ export const Route = createFileRoute('/_app/projects/$code/disciplines')({
       queryClient.ensureQueryData(projectMembersQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем направления…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем направления…')} />,
   component: DisciplinesPage,
 })
 

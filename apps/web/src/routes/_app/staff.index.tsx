@@ -12,6 +12,7 @@ import { SkillMatrix } from '@/features/staff/skill-matrix'
 import { fmtDate, PersonChip, selectCls, todayIso, useStaffAccess } from '@/features/staff/ui'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 const TABS = ['org', 'people', 'skills', 'reviews', 'birthdays'] as const
 type Tab = (typeof TABS)[number]
@@ -33,7 +34,7 @@ export const Route = createFileRoute('/_app/staff/')({
       queryClient.ensureQueryData(skillsQuery),
       queryClient.ensureQueryData(reviewsQuery()),
     ]),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем персонал…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем персонал…')} />,
   component: StaffPage,
 })
 

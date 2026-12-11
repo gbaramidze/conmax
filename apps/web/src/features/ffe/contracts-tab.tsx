@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tansta
 import { FileSignature, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { SearchSelect } from '@/components/search-select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -32,6 +33,7 @@ import { FloorRangeButton } from '@/features/locations/floor-range'
 import { LocationPicker } from '@/features/locations/location-picker'
 import { locationLabel, locationsQuery } from '@/features/locations/api'
 import { organizationsQuery, projectMembersQuery } from '@/features/projects/api'
+import { memberOptions } from '@/features/projects/member-options'
 import { NewOrganizationButton } from '@/features/volumes/new-organization'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
@@ -321,10 +323,7 @@ function ContractDialog({ projectId, contract, canBudget, onClose }: { projectId
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="fc-by">{tr('Подписал от нас')}</Label>
-              <select id="fc-by" value={signedBy} onChange={(e) => setSignedBy(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
-                <option value="">{tr('Не указан')}</option>
-                {members.map((m) => (m.user ? <option key={m.user.id} value={m.user.id}>{m.user.full_name}</option> : null))}
-              </select>
+              <SearchSelect id="fc-by" value={signedBy} onChange={setSignedBy} options={memberOptions(members)} noneLabel={tr('Не указан')} ariaLabel={tr('Подписал от нас')} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="fc-sig">{tr('Подписал подрядчик')}</Label>

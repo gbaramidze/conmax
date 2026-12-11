@@ -23,6 +23,7 @@ import { UserAvatar } from '@/features/profile/avatar'
 import { telHref, whatsappHref } from '@/lib/phone'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 const ALL = 'all'
 
@@ -38,7 +39,7 @@ export const Route = createFileRoute('/_app/people')({
   loader: async ({ context: { queryClient } }) => {
     await Promise.all([queryClient.ensureQueryData(peopleDirectoryQuery), queryClient.ensureQueryData(chatPeopleQuery), queryClient.ensureQueryData(myTenantPermissionsQuery)])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем справочник…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем справочник…')} />,
   component: PeoplePage,
 })
 

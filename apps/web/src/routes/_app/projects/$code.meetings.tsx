@@ -23,6 +23,7 @@ import {
 } from '@/features/meetings/api'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { CATEGORY_STYLES, DEFAULT_TASK_SEARCH, TASK_TYPE_LABELS } from '@/features/tasks/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Index»: совещания проекта; рядом — реестр решений и невыполненные поручения
 export const Route = createFileRoute('/_app/projects/$code/meetings')({
@@ -38,7 +39,7 @@ export const Route = createFileRoute('/_app/projects/$code/meetings')({
       queryClient.ensureQueryData(myPermissionsQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем совещания…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем совещания…')} />,
   component: MeetingsPage,
 })
 

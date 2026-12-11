@@ -30,6 +30,7 @@ import {
 } from '@/features/roles/api'
 import { tr, trData } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 const NONE = 'none'
 
@@ -43,7 +44,7 @@ export const Route = createFileRoute('/_app/roles')({
     const perms = await queryClient.ensureQueryData(myTenantPermissionsQuery)
     if (perms.includes('admin.roles')) await Promise.all([queryClient.ensureQueryData(rolesOverviewQuery), queryClient.ensureQueryData(permissionCatalogQuery)])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем роли…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем роли…')} />,
   component: RolesPage,
 })
 

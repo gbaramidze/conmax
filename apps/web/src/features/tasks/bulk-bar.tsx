@@ -3,11 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calendar, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { SearchSelect } from '@/components/search-select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { flattenDisciplines, type DisciplineRow } from '@/features/disciplines/api'
 import { projectMembersQuery } from '@/features/projects/api'
+import { memberOptions } from '@/features/projects/member-options'
 import { PRIORITY_LABELS, updateTask, type Priority, type TaskPatch, type TaskRow } from '@/features/tasks/api'
 
 const KEEP = '__keep__'
@@ -60,16 +62,16 @@ export function BulkBar({
       <span className="text-sm font-medium">{tr('Выбрано:')}{' '}{selected.length}</span>
 
       {canAssign && (
-        <Select value={KEEP} disabled={busy} onValueChange={(v) => void apply({ assignee_id: v === NONE ? null : v }, tr('Исполнитель назначен'))}>
-          <SelectTrigger size="sm" aria-label={tr('Назначить исполнителя')} className="w-48">
-            <SelectValue placeholder={tr('Исполнитель')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={KEEP} disabled>{tr('Исполнитель…')}</SelectItem>
-            <SelectItem value={NONE}>{tr('Без исполнителя')}</SelectItem>
-            {(members ?? []).map((m) => (m.user ? <SelectItem key={m.user.id} value={m.user.id}>{m.user.full_name}</SelectItem> : null))}
-          </SelectContent>
-        </Select>
+        <SearchSelect
+          size="sm"
+          className="w-48"
+          value={KEEP}
+          disabled={busy}
+          onChange={(v) => void apply({ assignee_id: v === NONE ? null : v }, tr('Исполнитель назначен'))}
+          options={[{ value: NONE, label: tr('Без исполнителя') }, ...memberOptions(members)]}
+          ariaLabel={tr('Назначить исполнителя')}
+          placeholder={tr('Исполнитель…')}
+        />
       )}
 
       <div className="flex items-center gap-1">

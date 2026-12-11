@@ -3,6 +3,8 @@ import { useEffect } from 'react'
 import { cn } from '@/lib/utils'
 import { BottomNav, TopBar } from '@/components/app-shell/mobile-nav'
 import { DesktopHeader } from '@/components/app-shell/desktop-header'
+import { NavProgress } from '@/components/app-shell/nav-progress'
+import { AppShellSkeleton } from '@/components/page-skeleton'
 import { Sidebar } from '@/components/app-shell/sidebar'
 import { toggleSidebar, useSidebarHidden } from '@/components/app-shell/sidebar-state'
 import { meQuery } from '@/features/auth/api'
@@ -23,6 +25,8 @@ export const Route = createFileRoute('/_app')({
     // Пришёл по ссылке «задать новый пароль»: сначала пароль
     if (sessionStorage.getItem(PASSWORD_RECOVERY_KEY)) throw redirect({ to: '/reset-password' })
   },
+  // пока грузится профиль, каркаса приложения ещё нет — рисуем его заглушку целиком
+  pendingComponent: AppShellSkeleton,
   component: AppLayout,
 })
 
@@ -63,6 +67,7 @@ function AppLayout() {
       // ширина боковой панели — для экранов, прибитых к краю окна (чат)
       style={{ '--sidebar-w': sidebarHidden ? '4rem' : '16rem' } as React.CSSProperties}
     >
+      <NavProgress />
       <Sidebar rail={sidebarHidden} />
       <DesktopHeader />
       <InstallBanner />

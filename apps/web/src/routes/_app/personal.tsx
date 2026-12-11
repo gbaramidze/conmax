@@ -13,6 +13,7 @@ import { EventDialog } from '@/features/personal/event-dialog'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Index» с вкладками: личный календарь и заметки. Всё видно только владельцу.
 export const Route = createFileRoute('/_app/personal')({
@@ -25,7 +26,7 @@ export const Route = createFileRoute('/_app/personal')({
     types: z.string().optional().catch(undefined),
   }),
   loader: ({ context: { queryClient } }) => queryClient.ensureQueryData(personalNotesQuery),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем личное…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="dashboard" label={tr('Загружаем личное…')} />,
   component: PersonalPage,
 })
 

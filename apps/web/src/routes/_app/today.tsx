@@ -21,6 +21,7 @@ import {
   type TodayTask,
 } from '@/features/today/api'
 import { meQuery } from '@/features/auth/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Dashboard / Overview»: что мне делать сегодня — по всем проектам
 export const Route = createFileRoute('/_app/today')({
@@ -35,7 +36,7 @@ export const Route = createFileRoute('/_app/today')({
       queryClient.ensureQueryData(myDraftWalksAllQuery(uid)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Собираем ваш день…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="dashboard" label={tr('Собираем ваш день…')} />,
   component: TodayPage,
 })
 

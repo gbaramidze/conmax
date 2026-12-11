@@ -10,6 +10,7 @@ import { TypesTab } from '@/features/ffe/types-tab'
 import { locationsQuery } from '@/features/locations/api'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { tr } from '@/lib/tr'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Аналитика / Отчёт» с вкладками: ведомость что и где, каталог позиций, типы номеров
 export const Route = createFileRoute('/_app/projects/$code/ffe')({
@@ -30,7 +31,7 @@ export const Route = createFileRoute('/_app/projects/$code/ffe')({
       queryClient.ensureQueryData(roomFfeQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем мебель и оборудование…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем мебель и оборудование…')} />,
   component: FfePage,
 })
 

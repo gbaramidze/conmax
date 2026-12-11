@@ -40,6 +40,7 @@ import {
 import { RulesSheet } from '@/features/signals/rules-sheet'
 import { HealthBreakdown } from '@/features/signals/widgets'
 import { DEFAULT_TASK_SEARCH } from '@/features/tasks/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Inbox / Лента»: индекс здоровья сверху, ниже сигналы с фильтрами и карточкой действий
 export const Route = createFileRoute('/_app/projects/$code/signals')({
@@ -49,7 +50,7 @@ export const Route = createFileRoute('/_app/projects/$code/signals')({
     if (!project) return
     await Promise.all([queryClient.ensureQueryData(myPermissionsQuery(project.id)), queryClient.ensureQueryData(signalsQuery(project.id)), queryClient.ensureQueryData(healthQuery(project.id))])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем сигналы…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем сигналы…')} />,
   component: SignalsPage,
 })
 

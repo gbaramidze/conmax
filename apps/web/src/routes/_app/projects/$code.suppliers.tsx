@@ -13,6 +13,7 @@ import { symbolOf } from '@/features/projects/currency'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Реестр»: справочник поставщиков компании (п. 5.4 процедуры) — контакты, статус, история предложений и цен
 export const Route = createFileRoute('/_app/projects/$code/suppliers')({
@@ -21,7 +22,7 @@ export const Route = createFileRoute('/_app/projects/$code/suppliers')({
     if (!project) return
     await Promise.all([queryClient.ensureQueryData(suppliersQuery), queryClient.ensureQueryData(myPermissionsQuery(project.id))])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем поставщиков…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем поставщиков…')} />,
   component: SuppliersPage,
 })
 

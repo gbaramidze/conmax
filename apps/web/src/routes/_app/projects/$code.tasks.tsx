@@ -70,6 +70,7 @@ import {
 } from '@/features/tasks/api'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 export const Route = createFileRoute('/_app/projects/$code/tasks')({
   validateSearch: taskSearchSchema,
@@ -86,7 +87,7 @@ export const Route = createFileRoute('/_app/projects/$code/tasks')({
       queryClient.ensureQueryData(locationsQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем задачи…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем задачи…')} />,
   component: TasksPage,
 })
 

@@ -31,6 +31,7 @@ import {
   Tag,
   Trash2,
   Upload,
+  UserPlus,
   UserRound,
   X,
   Zap,
@@ -52,6 +53,7 @@ import {
   attachUpload,
   canInviteTo,
   cardDetailQuery,
+  checklistAssigneeError,
   copyCard,
   createChecklist,
   createChecklistItem,
@@ -90,13 +92,22 @@ import { CoverPhoto, DUE_CLASS, dueTitle, formatDue, formatDay, LabelPill } from
 import { MentionText, MentionTextarea } from '@/features/boards/mention-textarea'
 import { AutomationBadge } from '@/features/boards/automations'
 import { ProjectFilePicker } from '@/features/boards/project-file-picker'
-import { cardGuestCandidates, cardGuests, cardMemberCandidates, iAmBoardMember, type BoardPerson } from '@/features/boards/people'
+import { boardMemberIds, cardGuestCandidates, cardGuests, cardMemberCandidates, iAmBoardMember, type BoardPerson } from '@/features/boards/people'
 import { CoverPicker, DatesPicker, LabelsPicker, PeoplePicker, PickerPopover, VisibilityPicker } from '@/features/boards/pickers'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
 
-const fail = () => toast.error(tr('Не удалось сохранить. Попробуйте ещё раз.'))
+const fail = (e?: unknown) => {
+  const assignee = checklistAssigneeError(e)
+  toast.error(
+    assignee === 'check'
+      ? tr('Отметить этот пункт может только его исполнитель.')
+      : assignee === 'reassign'
+        ? tr('Сменить исполнителя может он сам, автор карточки или тот, кто управляет доской.')
+        : tr('Не удалось сохранить. Попробуйте ещё раз.'),
+  )
+}
 const timeFmt = () => new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 /** Обратная сторона карточки: всё о ней в одном окне, как в Trello. Открывается по `?card=` в адресе доски. */
@@ -189,8 +200,8 @@ function CardBody({
   const run = async (fn: () => Promise<unknown>) => {
     try {
       await fn()
-    } catch {
-      fail()
+    } catch (e) {
+      fail(e)
     } finally {
       await refresh()
     }
@@ -201,6 +212,26 @@ function CardBody({
   const due = dueState(card)
   const { data: perms } = useQuery(myPermissionsQuery(data.board.project_id))
   const canManage = data.board.kind === 'personal' || (iAmBoardMember(data, people, projectIds, meId) && !!perms?.includes('board.manage'))
+  // Исполнитель пункта чек-листа (только на общей доске): тот, кто видит карточку, или кого можно в неё позвать
+  const assign = useMemo<ChecklistAssign | null>(() => {
+    if (!isShared) return null
+    const seers = new Set(card.member_ids)
+    if (card.created_by) seers.add(card.created_by)
+    if (card.visibility === 'all') for (const id of boardMemberIds(data, people, projectIds)) seers.add(id)
+    else for (const id of card.viewer_ids) seers.add(id)
+    const byId = new Map(inviteable.map((p) => [p.id, p]))
+    for (const id of card.member_ids) {
+      const p = people.get(id)
+      if (p) byId.set(id, p)
+    }
+    return {
+      candidates: [...byId.values()].sort((a, b) => a.full_name.localeCompare(b.full_name)),
+      people,
+      seers,
+      meId,
+      canOverride: isAuthor || canManage,
+    }
+  }, [isShared, card, data, people, projectIds, inviteable, meId, isAuthor, canManage])
   const [descEditing, setDescEditing] = useState(false)
   const [commentSeed, setCommentSeed] = useState<{ attachment: CardAttachment; n: number } | null>(null)
   const actionBtn = 'h-8 gap-1.5 px-2.5 font-medium'
@@ -432,7 +463,7 @@ function CardBody({
 
           {/* Чек-листы */}
           {detail?.checklists.map((cl) => (
-            <ChecklistBlock key={cl.id} checklist={cl} card={card} run={run} />
+            <ChecklistBlock key={cl.id} checklist={cl} card={card} run={run} assign={assign} />
           ))}
         </div>
 
@@ -1149,7 +1180,29 @@ function ChecklistAdd({ onAdd, trigger }: { onAdd: (title: string) => Promise<vo
   )
 }
 
-function ChecklistBlock({ checklist, card, run }: { checklist: Checklist; card: BoardCard; run: (fn: () => Promise<unknown>) => Promise<void> }) {
+/** Всё, что нужно пункту чек-листа для выбора исполнителя */
+interface ChecklistAssign {
+  /** Кого можно назначить: те, кто видит карточку или кого можно в неё позвать */
+  candidates: BoardPerson[]
+  people: Map<string, BoardPerson>
+  /** Кто сейчас видит карточку: исполнитель без доступа ничего не запрещает (как в базе) */
+  seers: Set<string>
+  meId: string | undefined
+  /** Автор карточки и управляющий доской могут сменить чужого исполнителя */
+  canOverride: boolean
+}
+
+function ChecklistBlock({
+  checklist,
+  card,
+  run,
+  assign,
+}: {
+  checklist: Checklist
+  card: BoardCard
+  run: (fn: () => Promise<unknown>) => Promise<void>
+  assign: ChecklistAssign | null
+}) {
   const qc = useQueryClient()
   const [hideDone, setHideDone] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -1211,7 +1264,7 @@ function ChecklistBlock({ checklist, card, run }: { checklist: Checklist; card: 
       </div>
       <ul className="-ml-8 flex flex-col">
         {shown.map((item) => (
-          <ChecklistRow key={item.id} item={item} onToggle={(v) => void toggle(item.id, v)} run={run} />
+          <ChecklistRow key={item.id} item={item} onToggle={(v) => void toggle(item.id, v)} run={run} assign={assign} />
         ))}
       </ul>
       {hideDone && done === items.length && items.length > 0 && <p className="text-sm text-muted-foreground">{tr('Все пункты выполнены!')}</p>}
@@ -1233,15 +1286,36 @@ function ChecklistRow({
   item,
   onToggle,
   run,
+  assign,
 }: {
   item: Checklist['items'][number]
   onToggle: (v: boolean) => void
   run: (fn: () => Promise<unknown>) => Promise<void>
+  assign: ChecklistAssign | null
 }) {
   const [editing, setEditing] = useState(false)
+  const assigneeId = item.assignee_id
+  const assignee = assigneeId ? assign?.people.get(assigneeId) : undefined
+  const assigneeName = assignee?.full_name ?? tr('Исполнитель')
+  // Пункт с исполнителем отмечает только он — пока он видит карточку (так же проверяет база)
+  const active = !!assigneeId && (!assign || assign.seers.has(assigneeId))
+  const locked = active && assigneeId !== assign?.meId
+  const canReassign = !active || assigneeId === assign?.meId || !!assign?.canOverride
+  const lockHint = tr('Отметить может только исполнитель: {{name}}', { name: assigneeName })
+  const setAssignee = (id: string | null) => run(() => updateChecklistItem(item.id, { assignee_id: id }))
+
   return (
     <li className="group flex min-h-9 items-start gap-3 rounded-md py-1 pl-1.5 hover:bg-muted/60">
-      <input type="checkbox" checked={item.done} onChange={(e) => onToggle(e.target.checked)} aria-label={item.title} className="mt-1 size-4 shrink-0 accent-primary" />
+      <span className="mt-1 flex shrink-0" title={locked ? lockHint : undefined}>
+        <input
+          type="checkbox"
+          checked={item.done}
+          disabled={locked}
+          onChange={(e) => onToggle(e.target.checked)}
+          aria-label={locked ? `${item.title}. ${lockHint}` : item.title}
+          className={cn('size-4 accent-primary', locked && 'cursor-not-allowed opacity-50')}
+        />
+      </span>
       {editing ? (
         <InlineText
           initial={item.title}
@@ -1256,6 +1330,43 @@ function ChecklistRow({
           {item.title}
         </button>
       )}
+      {assign &&
+        (assigneeId && !canReassign ? (
+          <span className="flex shrink-0" title={tr('Исполнитель: {{name}}', { name: assigneeName })}>
+            <UserAvatar name={assigneeName} path={assignee?.avatar_path} className="size-6 text-[10px]" />
+          </span>
+        ) : (
+          <PeoplePicker
+            single
+            title={tr('Исполнитель пункта')}
+            people={assignee && !assign.candidates.some((p) => p.id === assignee.id) ? [...assign.candidates, assignee] : assign.candidates}
+            selected={new Set(assigneeId ? [assigneeId] : [])}
+            onToggle={(id, on) => setAssignee(on ? id : null)}
+            trigger={
+              assigneeId ? (
+                <button
+                  type="button"
+                  className="flex shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={tr('Исполнитель: {{name}}. Изменить', { name: assigneeName })}
+                  title={tr('Исполнитель: {{name}}', { name: assigneeName })}
+                >
+                  <UserAvatar name={assigneeName} path={assignee?.avatar_path} className="size-6 text-[10px]" />
+                </button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="opacity-60 group-hover:opacity-100 data-[state=open]:opacity-100 md:opacity-0 md:focus-visible:opacity-100"
+                  aria-label={tr('Назначить исполнителя пункта «{{title}}»', { title: item.title })}
+                  title={tr('Назначить исполнителя')}
+                >
+                  <UserPlus />
+                </Button>
+              )
+            }
+          />
+        ))}
       <Button
         type="button"
         variant="ghost"

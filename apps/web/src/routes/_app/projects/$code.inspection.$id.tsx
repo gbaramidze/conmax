@@ -61,11 +61,12 @@ import { locationLabel, locationsQuery } from '@/features/locations/api'
 import { LocationPicker } from '@/features/locations/location-picker'
 import { myPermissionsQuery, projectByCodeQuery, projectMembersQuery } from '@/features/projects/api'
 import { CATEGORY_STYLES } from '@/features/tasks/api'
-import { UserAvatar } from '@/features/profile/avatar'
+import { memberOptions } from '@/features/projects/member-options'
 import { organizationsListQuery } from '@/features/volumes/api'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Detail / Record»: отчёт об инспекции — шапка, схема места, разделы с замечаниями, фото, подписи
 export const Route = createFileRoute('/_app/projects/$code/inspection/$id')({
@@ -76,7 +77,7 @@ export const Route = createFileRoute('/_app/projects/$code/inspection/$id')({
     if (!full) throw notFound()
     await Promise.all([queryClient.ensureQueryData(myPermissionsQuery(project.id)), queryClient.ensureQueryData(locationsQuery(project.id)), queryClient.ensureQueryData(organizationsListQuery)])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем отчёт…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="detail" label={tr('Загружаем отчёт…')} />,
   component: InspectionPage,
 })
 
@@ -1061,9 +1062,7 @@ function PointDialog({ source, item, refLabel, markers, onClose, onSave }: { sou
 /** Участники проекта для выбора исполнителя: фото, имя, организация или роль. */
 function usePeopleOptions(projectId: string): SearchOption[] {
   const { data: members = [] } = useQuery(projectMembersQuery(projectId))
-  return members.flatMap((m) =>
-    m.user ? [{ value: m.user.id, label: m.user.full_name, hint: m.organization?.name ?? m.role?.name ?? undefined, avatar: <UserAvatar name={m.user.full_name} path={m.user.avatar_path} className="size-8 text-xs" /> }] : [],
-  )
+  return memberOptions(members)
 }
 
 /** Организации для выбора подрядчика. */

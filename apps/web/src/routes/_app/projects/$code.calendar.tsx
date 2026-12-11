@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { useAuth } from '@/features/auth/auth-provider'
 import { CalendarPage } from '@/features/calendar/calendar-page'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Календарь»: события проекта из всех источников — задачи, совещания, график, недельные планы, документы.
 // Вид, дата и фильтры живут в адресе: ссылкой на настроенный календарь можно поделиться.
@@ -20,7 +21,7 @@ export const Route = createFileRoute('/_app/projects/$code/calendar')({
     if (!project) return
     await queryClient.ensureQueryData(myPermissionsQuery(project.id))
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем календарь…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="calendar" label={tr('Загружаем календарь…')} />,
   component: CalendarRoute,
 })
 

@@ -15,6 +15,7 @@ import { symbolOf, useProjectCurrency } from '@/features/projects/currency'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Реестр»: запросы цен поставщикам и сравнение предложений
 export const Route = createFileRoute('/_app/projects/$code/rfqs')({
@@ -23,7 +24,7 @@ export const Route = createFileRoute('/_app/projects/$code/rfqs')({
     if (!project) return
     await Promise.all([queryClient.ensureQueryData(rfqsQuery(project.id)), queryClient.ensureQueryData(myPermissionsQuery(project.id))])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем запросы цен…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем запросы цен…')} />,
   component: RfqsPage,
 })
 

@@ -233,6 +233,8 @@ export interface ChecklistItem {
   title: string
   done: boolean
   position: number
+  /** Исполнитель пункта: если выбран, отметить пункт может только он (проверяет база) */
+  assignee_id: string | null
 }
 export interface Checklist {
   id: string
@@ -297,7 +299,7 @@ export const cardDetailQuery = (id: string) =>
       const [card, checklists, items, comments, activity, attachments] = await Promise.all([
         supabase.from('board_cards').select('id, description, created_by').eq('id', id).maybeSingle(),
         supabase.from('board_checklists').select('id, title, position').eq('card_id', id).order('position'),
-        supabase.from('board_checklist_items').select('id, checklist_id, title, done, position').eq('card_id', id).order('position'),
+        supabase.from('board_checklist_items').select('id, checklist_id, title, done, position, assignee_id').eq('card_id', id).order('position'),
         supabase
           .from('board_comments')
           .select(
@@ -531,8 +533,16 @@ export async function createChecklistItem(card: Pick<BoardCard, 'id' | 'board_id
       .insert({ board_id: card.board_id, card_id: card.id, checklist_id: checklistId, title: title.trim(), position } as never),
   )
 }
-export async function updateChecklistItem(id: string, patch: { title?: string; done?: boolean; position?: number }) {
+export async function updateChecklistItem(id: string, patch: { title?: string; done?: boolean; position?: number; assignee_id?: string | null }) {
   check(await supabase.from('board_checklist_items').update(patch as never).eq('id', id))
+}
+
+/** Отказ базы: пункт с исполнителем отмечает только исполнитель, переназначает — он сам, автор карточки или управляющий доской */
+export function checklistAssigneeError(e: unknown): 'check' | 'reassign' | null {
+  const m = String((e as { message?: string } | null)?.message ?? '')
+  if (m.includes('only_assignee_checks_item')) return 'check'
+  if (m.includes('only_assignee_or_author_reassigns')) return 'reassign'
+  return null
 }
 export async function deleteChecklistItem(id: string) {
   check(await supabase.from('board_checklist_items').delete().eq('id', id))

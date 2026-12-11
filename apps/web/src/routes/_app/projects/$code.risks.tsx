@@ -30,6 +30,7 @@ import {
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Реестр» с матрицей: вероятность × влияние сверху, ниже риски с фильтрами
 export const Route = createFileRoute('/_app/projects/$code/risks')({
@@ -38,7 +39,7 @@ export const Route = createFileRoute('/_app/projects/$code/risks')({
     if (!project) return
     await Promise.all([queryClient.ensureQueryData(risksQuery(project.id)), queryClient.ensureQueryData(myPermissionsQuery(project.id)), queryClient.ensureQueryData(projectMembersQuery(project.id))])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем риски…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем риски…')} />,
   component: RisksPage,
 })
 

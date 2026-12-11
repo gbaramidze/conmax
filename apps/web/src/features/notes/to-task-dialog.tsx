@@ -11,8 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { copyNoteToEntity } from '@/features/activity/api'
 import { linkNoteTask, notePhotos, noteAddresseeName, type NoteRow } from '@/features/notes/api'
-import { UserAvatar } from '@/features/profile/avatar'
 import { projectMembersQuery } from '@/features/projects/api'
+import { memberOptions } from '@/features/projects/member-options'
 import { createTask } from '@/features/tasks/api'
 import { cn } from '@/lib/utils'
 
@@ -66,9 +66,7 @@ export function NoteToTaskDialog({ note, projectId, canAssign, canInternal, onCl
     onError: () => toast.error(tr('Не удалось создать задачу. Попробуйте ещё раз.')),
   })
 
-  const options = members.flatMap((m) =>
-    m.user ? [{ value: m.user.id, label: m.user.full_name, hint: m.role?.name ?? m.organization?.name ?? undefined, avatar: <UserAvatar name={m.user.full_name} path={m.user.avatar_path} className="size-8 text-xs" /> }] : [],
-  )
+  const options = memberOptions(members)
   const addressee = noteAddresseeName(note)
 
   return (

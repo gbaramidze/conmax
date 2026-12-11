@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Ban, CheckSquare, ChevronDown, ChevronUp, ChevronsUp, ClipboardCheck, HelpCircle, ListTodo, Minus, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { SearchSelect } from '@/components/search-select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,6 +13,7 @@ import { useAuth } from '@/features/auth/auth-provider'
 import { disciplinesQuery, flattenDisciplines } from '@/features/disciplines/api'
 import { LocationSelect } from '@/features/locations/location-select'
 import { projectMembersQuery } from '@/features/projects/api'
+import { memberOptions } from '@/features/projects/member-options'
 import { createTask, PRIORITY_LABELS, TASK_TYPE_LABELS, updateTask, type Priority } from '@/features/tasks/api'
 import { DescriptionInput } from '@/features/tasks/description-editor'
 import { tr } from '@/lib/tr'
@@ -99,6 +101,7 @@ export function NewTaskDialog({ projectId, canAssign, onClose, defaultDiscipline
   const needsLocation = type === 'punch' && !location
   const datesBad = !!start && !!due && due < start
   const meIsMember = !!me && (members ?? []).some((m) => m.user?.id === me)
+  const assigneeOptions = useMemo(() => memberOptions(members, me), [members, me])
 
   const create = useMutation({
     mutationFn: async () => {
@@ -194,21 +197,14 @@ export function NewTaskDialog({ projectId, canAssign, onClose, defaultDiscipline
 
             {canAssign && (
               <Field label={tr('Исполнитель')} htmlFor="nt-assignee">
-                <Select value={assignee} onValueChange={setAssignee}>
-                  <SelectTrigger id="nt-assignee" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>{tr('Без исполнителя')}</SelectItem>
-                    {(members ?? []).map((m) =>
-                      m.user ? (
-                        <SelectItem key={m.user.id} value={m.user.id}>
-                          {m.user.full_name}
-                        </SelectItem>
-                      ) : null,
-                    )}
-                  </SelectContent>
-                </Select>
+                <SearchSelect
+                  id="nt-assignee"
+                  value={assignee === NONE ? '' : assignee}
+                  onChange={(v) => setAssignee(v || NONE)}
+                  options={assigneeOptions}
+                  noneLabel={tr('Без исполнителя')}
+                  ariaLabel={tr('Исполнитель')}
+                />
                 {meIsMember && assignee !== me && (
                   <button type="button" onClick={() => setAssignee(me!)} className="w-fit text-sm text-primary underline-offset-2 hover:underline">
                     {tr('Назначить на меня')}

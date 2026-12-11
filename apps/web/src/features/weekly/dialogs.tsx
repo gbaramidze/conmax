@@ -2,6 +2,7 @@ import { tr } from '@/lib/tr'
 import { useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { SearchSelect } from '@/components/search-select'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { locationLabel, locationsQuery } from '@/features/locations/api'
 import { LocationPicker } from '@/features/locations/location-picker'
 import { projectMembersQuery } from '@/features/projects/api'
+import { memberOptions } from '@/features/projects/member-options'
 import { activitiesQuery, linksQuery } from '@/features/schedule/api'
 import { fmtDate } from '@/features/schedule/model'
 import { organizationsListQuery } from '@/features/volumes/api'
@@ -217,21 +219,7 @@ export function CommitmentDialog({
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="cm-who">{tr('Ответственный')}</Label>
-              <Select value={who} onValueChange={setWho}>
-                <SelectTrigger id="cm-who" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-72">
-                  <SelectItem value={NONE}>{tr('Не назначен')}</SelectItem>
-                  {members
-                    .filter((m) => m.user)
-                    .map((m) => (
-                      <SelectItem key={m.user!.id} value={m.user!.id}>
-                        {m.user!.full_name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+              <SearchSelect id="cm-who" value={who === NONE ? '' : who} onChange={(v) => setWho(v || NONE)} options={memberOptions(members)} noneLabel={tr('Не назначен')} ariaLabel={tr('Ответственный')} />
             </div>
           </div>
           <div className="flex flex-col gap-2">

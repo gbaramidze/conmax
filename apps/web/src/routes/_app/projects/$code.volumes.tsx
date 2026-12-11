@@ -48,6 +48,7 @@ import { VerificationBadge } from '@/features/volumes/badges'
 import { FloorImportDialog } from '@/features/volumes/floor-import'
 import { VolumesSummary } from '@/features/volumes/summary'
 import { detectFloorSheets, readWorkbook, type FloorSheet } from '@/features/volumes/floor-sheet'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Index»: план объёмов и выполнение по местам и подрядчикам
 export const Route = createFileRoute('/_app/projects/$code/volumes')({
@@ -70,7 +71,7 @@ export const Route = createFileRoute('/_app/projects/$code/volumes')({
       queryClient.ensureQueryData(organizationsListQuery),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем объёмы…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем объёмы…')} />,
   component: VolumesPage,
 })
 

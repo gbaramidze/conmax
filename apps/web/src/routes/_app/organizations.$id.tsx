@@ -13,6 +13,7 @@ import { UserAvatar } from '@/features/profile/avatar'
 import { telHref, whatsappHref } from '@/lib/phone'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Запись»: одна организация — реквизиты и контакты, люди, проекты
 export const Route = createFileRoute('/_app/organizations/$id')({
@@ -21,7 +22,7 @@ export const Route = createFileRoute('/_app/organizations/$id')({
     if (!org) throw notFound()
     await Promise.all([queryClient.ensureQueryData(peopleDirectoryQuery), queryClient.ensureQueryData(myTenantPermissionsQuery)])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем организацию…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="detail" label={tr('Загружаем организацию…')} />,
   component: OrganizationPage,
 })
 

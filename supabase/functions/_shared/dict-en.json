@@ -312,9 +312,9 @@
  "Подтверждать факт": "Confirm actual progress",
  "Вести журнал дня": "Keep the daily log",
  "Утверждать журнал дня": "Approve the daily log",
- "Проводить обходы": "Conduct walk-throughs",
- "Независимая проверка обходов": "Independent verification of walk-throughs",
- "Подтверждать обходы и расхождения": "Confirm walk-throughs and discrepancies",
+ "Проводить обходы": "Conduct progress walks",
+ "Независимая проверка обходов": "Independent verification of progress walks",
+ "Подтверждать обходы и расхождения": "Confirm progress walks and discrepancies",
  "Объёмы работ по местам": "Work volumes by location",
  "Видеть бюджет": "View the budget",
  "Править бюджет": "Edit the budget",
@@ -458,5 +458,9 @@
  "Платёж №{{p1}} по заявке «{{p2}}» согласован — можно оплачивать": "Payment #{{p1}} for request “{{p2}}” approved — ready to pay",
  "Согласуйте платёж №{{p1}} по заявке «{{p2}}» ({{p3}})": "Approve payment #{{p1}} for request “{{p2}}” ({{p3}})",
  "Платёж №{{p1}} по заявке «{{p2}}» не согласован: {{p3}}": "Payment #{{p1}} for request “{{p2}}” not approved: {{p3}}",
- "Оплачено: платёж №{{p1}} по заявке «{{p2}}» ({{p3}})": "Paid: payment #{{p1}} for request “{{p2}}” ({{p3}})"
+ "Оплачено: платёж №{{p1}} по заявке «{{p2}}» ({{p3}})": "Paid: payment #{{p1}} for request “{{p2}}” ({{p3}})",
+ "м": "m",
+ "Подключать ИИ-помощника (Claude)": "Connect an AI assistant (Claude)",
+ "Удалять заявки на закупку (например, тестовые) — без возможности восстановить": "Delete purchase requests (e.g. test ones) — cannot be undone",
+ "Вам назначили пункт чек-листа «{{p1}}» ({{p2}})": "You were assigned the checklist item \"{{p1}}\" ({{p2}})"
 }

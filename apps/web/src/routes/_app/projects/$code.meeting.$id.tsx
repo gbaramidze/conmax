@@ -6,6 +6,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { Ban, CalendarClock, CheckCircle2, ChevronLeft, ClipboardCopy, MapPin, Pencil, Play, Plus, Repeat, Send, Trash2, Undo2, X } from 'lucide-react'
 import { Suspense, useState } from 'react'
 import { toast } from 'sonner'
+import { SearchSelect } from '@/components/search-select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -53,11 +54,13 @@ import {
   type ParticipantRow,
 } from '@/features/meetings/api'
 import { myPermissionsQuery, projectByCodeQuery, projectMembersQuery } from '@/features/projects/api'
+import { memberOptions } from '@/features/projects/member-options'
 import { CATEGORY_STYLES, DEFAULT_TASK_SEARCH, PRIORITY_LABELS, TASK_TYPE_LABELS } from '@/features/tasks/api'
 import { MeetingRecorder } from '@/features/meetings/recorder'
 import { MeetingSummaries } from '@/features/meetings/summary'
 import { formatIn, isoDow, isoToZoned, zonedToIso } from '@/features/meetings/time'
 import { copyText } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Detail / Record»: совещание — состав, повестка, решения, поручения, протокол и обсуждение
 export const Route = createFileRoute('/_app/projects/$code/meeting/$id')({
@@ -81,7 +84,7 @@ export const Route = createFileRoute('/_app/projects/$code/meeting/$id')({
       <p className="text-sm text-muted-foreground">{tr('Возможно, оно отменено или у вас нет к нему доступа.')}</p>
     </div>
   ),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем совещание…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="detail" label={tr('Загружаем совещание…')} />,
   component: MeetingPage,
 })
 
@@ -533,15 +536,7 @@ function ActionsSection({
         >
           <Input aria-label={tr('Что нужно сделать')} placeholder={tr('Что нужно сделать')} value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />
           <div className="flex flex-wrap gap-2">
-            <Select value={assignee} onValueChange={setAssignee}>
-              <SelectTrigger size="sm" aria-label={tr('Исполнитель')} className="w-full sm:w-52">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>{tr('Без исполнителя')}</SelectItem>
-                {(members ?? []).map((x) => (x.user ? <SelectItem key={x.user.id} value={x.user.id}>{x.user.full_name}</SelectItem> : null))}
-              </SelectContent>
-            </Select>
+            <SearchSelect size="sm" className="w-full sm:w-52" value={assignee === NONE ? '' : assignee} onChange={(v) => setAssignee(v || NONE)} options={memberOptions(members)} noneLabel={tr('Без исполнителя')} ariaLabel={tr('Исполнитель')} />
             <DatePicker aria-label={tr('Срок')} className="h-8 w-full sm:w-40" value={due} onChange={(v) => setDue(v)} />
             <Select value={priority} onValueChange={setPriority}>
               <SelectTrigger size="sm" aria-label={tr('Приоритет')} className="w-full sm:w-36">

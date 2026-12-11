@@ -4,6 +4,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Toaster } from '@/components/ui/sonner'
+import { AppShellSkeleton } from '@/components/page-skeleton'
 import { AuthProvider, useAuth } from '@/features/auth/auth-provider'
 import { router } from '@/router'
 import { syncLanguageWithProfile } from '@/lib/i18n'
@@ -35,7 +36,8 @@ function App() {
     if (userId && auth.status === 'ready') void syncLanguageWithProfile(userId)
   }, [userId, auth.status])
 
-  if (auth.status === 'loading') return null
+  // пока читается сессия — каркас приложения, а не белый экран (на /login и т. п. он мелькнёт лишь на миг)
+  if (auth.status === 'loading') return <AppShellSkeleton />
   return <RouterProvider router={router} context={{ auth, queryClient }} />
 }
 

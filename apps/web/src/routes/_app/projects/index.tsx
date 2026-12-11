@@ -7,6 +7,7 @@ import { fmtPercent, projectsProgressQuery, type ProjectProgress } from '@/featu
 import { ProjectCover } from '@/features/projects/cover'
 import { HEALTH_STYLES, portfolioHealthQuery } from '@/features/signals/api'
 import { myPermissionsQuery, projectKindLabel, projectsQuery, projectStatusLabel } from '@/features/projects/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 /** Готовность проекта: тонкая полоса + число; красная метка, если есть открытые расхождения с проверкой. */
 function Readiness({ progress }: { progress: ProjectProgress | undefined }) {
@@ -29,7 +30,7 @@ function Readiness({ progress }: { progress: ProjectProgress | undefined }) {
 export const Route = createFileRoute('/_app/projects/')({
   loader: ({ context: { queryClient } }) =>
     Promise.all([queryClient.ensureQueryData(projectsQuery), queryClient.ensureQueryData(myPermissionsQuery())]),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем проекты…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="cards" label={tr('Загружаем проекты…')} />,
   component: ProjectsPage,
 })
 

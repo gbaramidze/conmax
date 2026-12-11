@@ -107,6 +107,7 @@ import { flattenTree, locationsQuery } from '@/features/locations/api'
 import { downloadFile } from '@/features/plans/api'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Проводник»: документы проекта выглядят и ведут себя как папка в Windows —
 // дерево слева, адресная строка, лента команд, виды значков, выделение рамкой, правый клик, Ctrl+X / Ctrl+V, F2, Delete.
@@ -129,7 +130,7 @@ export const Route = createFileRoute('/_app/projects/$code/documents')({
       queryClient.ensureQueryData(myPermissionsQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем документы…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем документы…')} />,
   component: DocumentsPage,
 })
 

@@ -6,6 +6,7 @@ import { requestsQuery } from '@/features/procurement/api'
 import { BOARD_TABS, RequestsBoard } from '@/features/procurement/requests-board'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { tr } from '@/lib/tr'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Входящие»: заявки проекта на закупку — что ждёт моего шага, мои, в работе, завершённые. Карточка открывается по ?r=
 export const Route = createFileRoute('/_app/projects/$code/requests')({
@@ -15,7 +16,7 @@ export const Route = createFileRoute('/_app/projects/$code/requests')({
     if (!project) return
     await Promise.all([queryClient.ensureQueryData(requestsQuery(project.id)), queryClient.ensureQueryData(myPermissionsQuery(project.id))])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем заявки…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем заявки…')} />,
   component: RequestsPage,
 })
 

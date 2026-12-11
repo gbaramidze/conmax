@@ -24,6 +24,7 @@ import {
   type CheckRow,
 } from '@/features/volumes/api'
 import { VerdictBadge } from '@/features/volumes/badges'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Index»: открытые расхождения с решением и история проверок
 export const Route = createFileRoute('/_app/projects/$code/checks')({
@@ -32,7 +33,7 @@ export const Route = createFileRoute('/_app/projects/$code/checks')({
     if (!project) return
     await Promise.all([queryClient.ensureQueryData(checksQuery(project.id)), queryClient.ensureQueryData(organizationsListQuery)])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем проверки…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем проверки…')} />,
   component: ChecksPage,
 })
 

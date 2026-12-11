@@ -22,6 +22,7 @@ import { organizationsListQuery } from '@/features/volumes/api'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 const TABS = ['overview', 'calendar', 'list', 'schedule'] as const
 type Tab = (typeof TABS)[number]
@@ -46,7 +47,7 @@ export const Route = createFileRoute('/_app/projects/$code/inspections')({
       queryClient.ensureQueryData(organizationsListQuery),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем инспекции…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем инспекции…')} />,
   component: InspectionsPage,
 })
 

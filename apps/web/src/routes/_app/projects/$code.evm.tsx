@@ -25,6 +25,7 @@ import {
 } from '@/features/evm/api'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { fmtDate } from '@/features/schedule/model'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Аналитика / Отчёт»: освоенный объём, индексы, прогнозы, S-кривая и тренды по снимкам
 export const Route = createFileRoute('/_app/projects/$code/evm')({
@@ -33,7 +34,7 @@ export const Route = createFileRoute('/_app/projects/$code/evm')({
     if (!project) return
     await queryClient.ensureQueryData(myPermissionsQuery(project.id))
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем показатели…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="dashboard" label={tr('Загружаем показатели…')} />,
   component: EvmPage,
 })
 

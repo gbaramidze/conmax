@@ -39,6 +39,7 @@ import { UserAvatar } from '@/features/profile/avatar'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Разделённая панель»: каналы слева, переписка справа; на телефоне — по очереди
 export const Route = createFileRoute('/_app/chat')({
@@ -49,7 +50,7 @@ export const Route = createFileRoute('/_app/chat')({
   loader: async ({ context: { queryClient } }) => {
     await Promise.all([queryClient.ensureQueryData(chatOverviewQuery), queryClient.ensureQueryData(chatPeopleQuery)])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем чат…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем чат…')} />,
   component: ChatPage,
 })
 

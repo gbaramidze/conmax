@@ -21,6 +21,7 @@ import { BoardView, useBoardRealtime } from '@/features/boards/board-screen'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Доска / Board» с вкладками: сверху «Общие | Личные», вкладки досок и «+ Создать»; ниже — открытая доска на всю ширину.
 // Вид, доска и открытая карточка живут в адресе (`?kind=&board=&card=`), ссылкой можно поделиться.
@@ -35,7 +36,7 @@ export const Route = createFileRoute('/_app/projects/$code/boards')({
     if (!project) throw notFound()
     await Promise.all([queryClient.ensureQueryData(boardsQuery(project.id)), queryClient.ensureQueryData(myPermissionsQuery(project.id))])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем доски…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="board" label={tr('Загружаем доски…')} />,
   component: BoardsPage,
 })
 

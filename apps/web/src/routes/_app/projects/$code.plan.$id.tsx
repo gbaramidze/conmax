@@ -36,6 +36,7 @@ import { deleteZone, planZonesQuery, setZone, setZonesMany, zoneColor, type Plan
 import { PlanCanvas, pinTone, type PlanHandle, type PlanMode, type PlanSpot, type PlanTool } from '@/features/plans/plan-canvas'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { CATEGORY_STYLES, DEFAULT_TASK_SEARCH, PRIORITY_LABELS } from '@/features/tasks/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // правка документов подгружается только по кнопке «Править»: в ней Tiptap, docx и exceljs
 const OfficeEditor = lazy(() => import('@/features/documents/edit/office-edit').then((m) => ({ default: m.OfficeEditor })))
@@ -76,7 +77,7 @@ export const Route = createFileRoute('/_app/projects/$code/plan/$id')({
       <p className="text-sm text-muted-foreground">{tr('Возможно, он удалён или у вас нет к нему доступа.')}</p>
     </div>
   ),
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем план…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="viewer" label={tr('Загружаем план…')} />,
   component: PlanPage,
 })
 

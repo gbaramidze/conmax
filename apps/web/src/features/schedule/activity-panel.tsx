@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { SearchSelect } from '@/components/search-select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +14,7 @@ import { flattenDisciplines, type DisciplineRow } from '@/features/disciplines/a
 import { locationLabel, type LocationRow } from '@/features/locations/api'
 import { LocationPicker } from '@/features/locations/location-picker'
 import { projectMembersQuery } from '@/features/projects/api'
+import { memberOptions } from '@/features/projects/member-options'
 import {
   CONSTRAINT_LABELS,
   LINK_LABELS,
@@ -279,15 +281,7 @@ function PanelBody({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="act-resp">{tr('Ответственный')}</Label>
-            <Select value={a.responsible_id ?? NONE} disabled={!canEdit} onValueChange={(v) => void save({ responsible_id: v === NONE ? null : v })}>
-              <SelectTrigger id="act-resp" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="max-h-72">
-                <SelectItem value={NONE}>{tr('Не назначен')}</SelectItem>
-                {(members ?? []).map((m) => (m.user ? <SelectItem key={m.user.id} value={m.user.id}>{m.user.full_name}</SelectItem> : null))}
-              </SelectContent>
-            </Select>
+            <SearchSelect id="act-resp" value={a.responsible_id ?? ''} disabled={!canEdit} onChange={(v) => void save({ responsible_id: v || null })} options={memberOptions(members)} noneLabel={tr('Не назначен')} ariaLabel={tr('Ответственный')} />
           </div>
 
           <div className="flex flex-col gap-2">

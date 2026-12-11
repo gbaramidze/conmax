@@ -15,6 +15,7 @@ import { DisciplineBadge } from '@/features/tasks/status-badge'
 import { NewOrganizationButton } from '@/features/volumes/new-organization'
 import { organizationsListQuery } from '@/features/volumes/api'
 import { tr } from '@/lib/tr'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Index» с карточкой выбранного: организации проекта слева, выбранная — справа
 export const Route = createFileRoute('/_app/projects/$code/contractors')({
@@ -29,7 +30,7 @@ export const Route = createFileRoute('/_app/projects/$code/contractors')({
       queryClient.ensureQueryData(disciplinesQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем подрядчиков…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем подрядчиков…')} />,
   component: ContractorsPage,
 })
 

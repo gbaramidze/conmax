@@ -25,6 +25,7 @@ import { displaySymbol, toDisplay } from '@/features/projects/display-currency'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Реестр»: запросы на изменение объёма, срока или бюджета и их маршрут согласования
 export const Route = createFileRoute('/_app/projects/$code/changes')({
@@ -33,7 +34,7 @@ export const Route = createFileRoute('/_app/projects/$code/changes')({
     if (!project) return
     await Promise.all([queryClient.ensureQueryData(changesQuery(project.id)), queryClient.ensureQueryData(myPermissionsQuery(project.id))])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем запросы на изменение…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем запросы на изменение…')} />,
   component: ChangesPage,
 })
 

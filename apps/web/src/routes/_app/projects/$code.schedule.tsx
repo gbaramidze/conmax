@@ -35,6 +35,7 @@ import {
 import { BaselineDialog, GenerateDialog, NewActivityDialog } from '@/features/schedule/dialogs'
 import { Gantt } from '@/features/schedule/gantt'
 import { buildRows, calendarFromSettings, dayOf, fmtDate, groupIds, makeScale, todayDay, type Zoom } from '@/features/schedule/model'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Gantt»: таблица работ и шкала времени; расчёт критического пути и базовый план
 export const Route = createFileRoute('/_app/projects/$code/schedule')({
@@ -51,7 +52,7 @@ export const Route = createFileRoute('/_app/projects/$code/schedule')({
       queryClient.ensureQueryData(myPermissionsQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем график…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем график…')} />,
   component: SchedulePage,
 })
 

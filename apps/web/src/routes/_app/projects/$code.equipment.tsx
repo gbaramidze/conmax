@@ -10,6 +10,7 @@ import { locationLabel, locationsQuery } from '@/features/locations/api'
 import { projectByCodeQuery } from '@/features/projects/api'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Реестр» со сводкой: что поставлено на планах проекта, в каком состоянии и на каком листе
 export const Route = createFileRoute('/_app/projects/$code/equipment')({
@@ -18,7 +19,7 @@ export const Route = createFileRoute('/_app/projects/$code/equipment')({
     if (!project) return
     await Promise.all([queryClient.ensureQueryData(equipmentQuery(project.id)), queryClient.ensureQueryData(locationsQuery(project.id))])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем оборудование…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем оборудование…')} />,
   component: EquipmentPage,
 })
 

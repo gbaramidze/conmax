@@ -35,6 +35,7 @@ import {
 import { AddFromScheduleDialog, CommitmentDialog, ReasonDialog, type CommitmentFormValue } from '@/features/weekly/dialogs'
 import { LookAhead } from '@/features/weekly/lookahead'
 import { WeeklyStats } from '@/features/weekly/stats'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Список / Index» для недели: обязательства на неделю → итоги → PPC. Динамика и причины — на отдельной вкладке.
 export const Route = createFileRoute('/_app/projects/$code/week')({
@@ -51,7 +52,7 @@ export const Route = createFileRoute('/_app/projects/$code/week')({
       queryClient.ensureQueryData(myPermissionsQuery(project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем недельный план…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем недельный план…')} />,
   component: WeekPage,
 })
 

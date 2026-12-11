@@ -26,6 +26,8 @@ export function SearchSelect({
   placeholder,
   disabled,
   className,
+  id,
+  size = 'default',
 }: {
   value: string
   onChange: (value: string) => void
@@ -36,6 +38,10 @@ export function SearchSelect({
   placeholder?: string
   disabled?: boolean
   className?: string
+  /** Для <Label htmlFor> */
+  id?: string
+  /** sm — низкая кнопка в одну строку (панели, строки таблиц), без подсказки */
+  size?: 'default' | 'sm'
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -85,18 +91,19 @@ export function SearchSelect({
       <PopoverTrigger asChild>
         <button
           type="button"
+          id={id}
           disabled={disabled}
           aria-label={ariaLabel}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className={cn('flex h-11 w-full min-w-0 items-center gap-2 rounded-md border bg-background px-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:h-10', className)}
+          className={cn('flex w-full min-w-0 items-center gap-2 rounded-md border bg-background text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50', size === 'sm' ? 'h-8 px-2' : 'h-11 px-2.5 sm:h-10', className)}
         >
           {current ? (
             <>
-              {current.avatar}
+              {size === 'sm' ? null : current.avatar}
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{current.label}</span>
-                {current.hint && <span className="block truncate text-xs text-muted-foreground">{current.hint}</span>}
+                {current.hint && size !== 'sm' && <span className="block truncate text-xs text-muted-foreground">{current.hint}</span>}
               </span>
             </>
           ) : (
@@ -105,7 +112,7 @@ export function SearchSelect({
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0" align="start">
+      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0" align="start">
         <div className="flex items-center gap-2 border-b px-3">
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
@@ -126,7 +133,7 @@ export function SearchSelect({
             </button>
           )}
         </div>
-        <div ref={list} id={listId} role="listbox" aria-label={ariaLabel} className="max-h-64 overflow-y-auto overscroll-contain py-1">
+        <div ref={list} id={listId} role="listbox" aria-label={ariaLabel} className="max-h-[min(20rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto overscroll-contain py-1">
           {rows.length === 0 ? (
             <p className="px-3 py-4 text-center text-sm text-muted-foreground">{tr('Ничего не найдено')}</p>
           ) : (

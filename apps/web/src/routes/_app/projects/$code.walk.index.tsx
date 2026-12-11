@@ -11,6 +11,7 @@ import { locationLabel, locationsQuery } from '@/features/locations/api'
 import { LocationPicker, readRecentLocations } from '@/features/locations/location-picker'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { myDraftWalksQuery, startWalk, WALK_ERROR_TEXT, WalkError, type WalkKind } from '@/features/volumes/api'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Форма»: выбрать вид обхода и место, начать
 export const Route = createFileRoute('/_app/projects/$code/walk/')({
@@ -23,7 +24,7 @@ export const Route = createFileRoute('/_app/projects/$code/walk/')({
       queryClient.ensureQueryData(myDraftWalksQuery(auth.session!.user.id, project.id)),
     ])
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="list" label={tr('Загружаем…')} />,
   component: WalkStartPage,
 })
 

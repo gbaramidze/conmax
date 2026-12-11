@@ -51,7 +51,8 @@ export function TopBar() {
       <Link to="/projects" aria-label={t('toProjects')} className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-ring">
         <BrandMark className="h-8" />
       </Link>
-      <h1 className="flex min-w-0 flex-1 items-center text-base font-semibold">{title}</h1>
+      {/* длинный заголовок (грузинский) обрезается многоточием, а не залезает под кнопки справа */}
+      <h1 className="flex min-w-0 flex-1 items-center text-base font-semibold">{typeof title === 'string' ? <span className="truncate">{title}</span> : title}</h1>
       <button
         type="button"
         onClick={openSearch}

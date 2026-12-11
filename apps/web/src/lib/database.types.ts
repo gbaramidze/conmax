@@ -469,16 +469,22 @@ isOneToOne: false
                   ]
                 },"board_checklist_items": {
                   Row: {
-                    "board_id": string,"card_id": string,"checklist_id": string,"created_at": string,"done": boolean,"id": string,"position": number,"tenant_id": string,"title": string
+                    "assignee_id": string | null,"board_id": string,"card_id": string,"checklist_id": string,"created_at": string,"done": boolean,"id": string,"position": number,"tenant_id": string,"title": string
                   }
                   Insert: {
-                    "board_id": string,"card_id": string,"checklist_id": string,"created_at"?: string,"done"?: boolean,"id"?: string,"position"?: number,"tenant_id"?: string,"title": string
+                    "assignee_id"?: string | null,"board_id": string,"card_id": string,"checklist_id": string,"created_at"?: string,"done"?: boolean,"id"?: string,"position"?: number,"tenant_id"?: string,"title": string
                   }
                   Update: {
-                    "board_id"?: string,"card_id"?: string,"checklist_id"?: string,"created_at"?: string,"done"?: boolean,"id"?: string,"position"?: number,"tenant_id"?: string,"title"?: string
+                    "assignee_id"?: string | null,"board_id"?: string,"card_id"?: string,"checklist_id"?: string,"created_at"?: string,"done"?: boolean,"id"?: string,"position"?: number,"tenant_id"?: string,"title"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "board_checklist_items_assignee_id_fkey"
+      columns: ["assignee_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "board_checklist_items_board_id_card_id_fkey"
       columns: ["board_id","card_id"]
 isOneToOne: false

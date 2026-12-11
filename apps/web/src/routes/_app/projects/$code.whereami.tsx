@@ -9,6 +9,7 @@ import { flattenTree, locationLabel, locationsQuery } from '@/features/locations
 import { projectByCodeQuery } from '@/features/projects/api'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/page-skeleton'
 
 // Паттерн «Форма»: калибровка этажей по высоте телефона и определение, на каком этаже вы сейчас
 export const Route = createFileRoute('/_app/projects/$code/whereami')({
@@ -17,7 +18,7 @@ export const Route = createFileRoute('/_app/projects/$code/whereami')({
     if (!project) return
     await queryClient.ensureQueryData(locationsQuery(project.id))
   },
-  pendingComponent: () => <p className="text-sm text-muted-foreground">{tr('Загружаем…')}</p>,
+  pendingComponent: () => <PageSkeleton variant="viewer" label={tr('Загружаем…')} />,
   component: WhereAmIPage,
 })
 
