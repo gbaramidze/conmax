@@ -3,9 +3,9 @@ import { Link } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { locationLabel, type LocationRow } from '@/features/locations/api'
+import { locationLabel, shortLocationLabel, type LocationRow } from '@/features/locations/api'
 import { UserAvatar } from '@/features/profile/avatar'
-import { SORT_DEFAULT_DIR, TASK_TYPE_LABELS, type TaskRow, type TaskSort } from '@/features/tasks/api'
+import { SORT_DEFAULT_DIR, TASK_TYPE_LABELS, taskPlacePaths, type TaskRow, type TaskSort } from '@/features/tasks/api'
 import { dueInfo, DUE_TONE_CLASS, formatDay, timeAgo } from '@/features/tasks/format'
 import type { TaskGroupBucket } from '@/features/tasks/grouping'
 import type { TaskSearch } from '@/features/tasks/list-search'
@@ -227,8 +227,8 @@ export function TaskTable({
                           <PriorityLabel priority={t.priority} />
                         </TableCell>
                         {show('location') && (
-                          <TableCell className="max-w-48 truncate align-top text-muted-foreground" title={t.location_path ? locationLabel(t.location_path, locationRows) : undefined}>
-                            {t.location_path ? shortLocation(t.location_path, locationRows) : '—'}
+                          <TableCell className="max-w-48 truncate align-top text-muted-foreground" title={placesTitle(t, locationRows)}>
+                            {t.location_path ? placesShort(t, locationRows) : '—'}
                           </TableCell>
                         )}
                         {show('discipline') && (
@@ -282,8 +282,8 @@ export function TaskMeta({
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
       {showDiscipline && t.discipline && <DisciplineBadge code={t.discipline.code} name={t.discipline.name} color={t.discipline.color} />}
       {showLocation && t.location_path && (
-        <span className="max-w-56 truncate rounded bg-muted px-1.5 py-0.5 text-muted-foreground" title={locationLabel(t.location_path, locationRows)}>
-          {shortLocation(t.location_path, locationRows)}
+        <span className="max-w-56 truncate rounded bg-muted px-1.5 py-0.5 text-muted-foreground" title={placesTitle(t, locationRows)}>
+          {placesShort(t, locationRows)}
         </span>
       )}
       <SubtaskChips task={t} />
@@ -302,7 +302,14 @@ export function TaskMeta({
   )
 }
 
-/** Последние два уровня места: «Этаж 3 › Кв. 12» — полный путь во всплывающей подсказке. */
-function shortLocation(path: string, rows: LocationRow[]): string {
-  return locationLabel(path, rows).split(' › ').slice(-2).join(' › ')
+/** Место задачи кратко; если мест несколько — «+N». */
+function placesShort(t: TaskRow, rows: Parameters<typeof locationLabel>[1]): string {
+  const paths = taskPlacePaths(t)
+  if (!paths.length) return ''
+  return paths.length > 1 ? `${shortLocationLabel(paths[0]!, rows)} +${paths.length - 1}` : shortLocationLabel(paths[0]!, rows)
+}
+
+/** Все места задачи полностью — в подсказку. */
+function placesTitle(t: TaskRow, rows: Parameters<typeof locationLabel>[1]): string | undefined {
+  return taskPlacePaths(t).map((p) => locationLabel(p, rows)).join('\n') || undefined
 }

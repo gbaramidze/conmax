@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronRight, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ResponsivePicker, useFullscreenPicker } from '@/components/responsive-picker'
+import { Button } from '@/components/ui/button'
 import { flattenTree, locationLabel, locationsQuery, type LocationNode } from '@/features/locations/api'
 import { tr } from '@/lib/tr'
 import { cn } from '@/lib/utils'
@@ -18,6 +19,10 @@ type Row = { node: LocationNode; depth: number; match: boolean; dim: boolean } |
  * клик по названию выбирает узел любого уровня — этаж целиком или конкретное помещение.
  * Поиск по коду и названию показывает найденное вместе с цепочкой родителей; найденный этаж можно раскрыть.
  * Клавиши: ↑↓ — по строкам, → раскрыть, ← свернуть или к родителю, Enter — выбрать.
+ *
+ * multiple — несколько мест (задача на 1201, 1202, 1203 или на 2-й и 3-й этаж): галочки, окно не закрывается
+ * при выборе, у свёрнутого узла видно, сколько внутри отмечено. Изменения отдаются в onValuesChange при закрытии,
+ * в порядке выбора — первое место считается главным.
  */
 export function LocationTreeSelect({
   projectId,
@@ -32,10 +37,17 @@ export function LocationTreeSelect({
   className,
   size = 'default',
   align = 'start',
+  multiple = false,
+  values,
+  onValuesChange,
 }: {
   projectId: string
-  value: string | null
-  onChange: (id: string | null) => void
+  value?: string | null
+  onChange?: (id: string | null) => void
+  multiple?: boolean
+  /** Выбранные места в режиме multiple, главное первым */
+  values?: string[]
+  onValuesChange?: (ids: string[]) => void
   /** Строка «пусто» (например, «Без места»); без неё снять выбор нельзя */
   noneLabel?: string
   /** Своя кнопка вместо стандартной */
@@ -70,7 +82,11 @@ export function LocationTreeSelect({
   const listRef = useRef<HTMLDivElement>(null)
   const treeId = useId()
 
-  const selected = value ? byId.get(value) : undefined
+  // в режиме multiple правим черновик, наружу он уходит при закрытии окна
+  const [draft, setDraft] = useState<string[]>([])
+  const chosenSet = useMemo(() => new Set(multiple ? draft : value ? [value] : []), [multiple, draft, value])
+  const focusId = multiple ? (values?.[0] ?? null) : (value ?? null)
+  const selected = !multiple && value ? byId.get(value) : undefined
   const q = query.trim().toLowerCase()
 
   const ancestorsOf = (id: string | null | undefined): string[] => {
@@ -119,6 +135,7 @@ export function LocationTreeSelect({
     browseExpanded.current = next
     setExpanded(next)
     setQuery('')
+    if (multiple) setDraft((values ?? []).filter((id) => byId.has(id)))
     needsPosition.current = true
     setReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,7 +152,7 @@ export function LocationTreeSelect({
 
   const rows: Row[] = useMemo(() => {
     const out: Row[] = []
-    if (noneLabel && !q) out.push({ node: null, depth: 0, match: false, dim: false })
+    if (noneLabel && !q && !multiple) out.push({ node: null, depth: 0, match: false, dim: false })
     const walk = (parent: string | null, depth: number, all: boolean) => {
       for (const n of childrenOf.get(parent) ?? []) {
         if (out.length > RENDER_LIMIT) return
@@ -148,26 +165,26 @@ export function LocationTreeSelect({
     }
     walk(null, 0, false)
     return out
-  }, [noneLabel, q, childrenOf, keep, matches, expanded])
+  }, [noneLabel, q, childrenOf, keep, matches, expanded, multiple])
   const overflow = rows.length > RENDER_LIMIT
   const shown = overflow ? rows.slice(0, RENDER_LIMIT) : rows
 
   // после открытия курсор встаёт на выбранное место, а если оно внутри свёрнутого этажа — на этот этаж
   useEffect(() => {
     if (!open || !ready || q || !needsPosition.current) return
-    const targets = value ? [value, ...ancestorsOf(value)] : []
-    let i = value ? -1 : shown.findIndex((r) => !r.node)
+    const targets = focusId ? [focusId, ...ancestorsOf(focusId)] : []
+    let i = focusId ? -1 : shown.findIndex((r) => !r.node)
     for (const id of targets) {
       i = shown.findIndex((r) => r.node?.id === id)
       if (i >= 0) break
     }
-    if (i >= 0 || !value) {
+    if (i >= 0 || !focusId) {
       setActive(Math.max(0, i))
       needsPosition.current = false
     }
     // ancestorsOf зависит только от byId, а он входит в shown
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, ready, q, shown, value])
+  }, [open, ready, q, shown, focusId])
 
   // прокрутка к строке — через кадр: сразу после открытия высота списка ещё не задана (её даёт размещение всплывающего окна)
   useEffect(() => {
@@ -188,8 +205,36 @@ export function LocationTreeSelect({
     })
   }
 
+  // сколько отмечено внутри узла — видно и у свёрнутого этажа
+  const insideCount = useMemo(() => {
+    const map = new Map<string, number>()
+    if (!multiple) return map
+    for (const id of draft) {
+      let cur = byId.get(id)
+      while (cur?.parent_id) {
+        map.set(cur.parent_id, (map.get(cur.parent_id) ?? 0) + 1)
+        cur = byId.get(cur.parent_id)
+      }
+    }
+    return map
+  }, [multiple, draft, byId])
+
+  const commit = () => {
+    const before = values ?? []
+    if (draft.length !== before.length || draft.some((id, i) => id !== before[i])) onValuesChange?.(draft)
+  }
+  const openChange = (o: boolean) => {
+    if (o && disabled) return
+    if (!o && open && multiple) commit()
+    setOpen(o)
+  }
+
   const pick = (id: string | null) => {
-    onChange(id)
+    if (multiple) {
+      if (id) setDraft((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]))
+      return
+    }
+    onChange?.(id)
     setOpen(false)
   }
 
@@ -221,11 +266,13 @@ export function LocationTreeSelect({
   }
 
   const label = selected ? locationLabel(selected.path, locationRows) : null
+  const multiNodes = multiple ? (values ?? []).map((id) => byId.get(id)).filter((n): n is LocationNode => !!n) : []
+  const multiTitle = multiNodes.map((n) => locationLabel(n.path, locationRows)).join('\n')
 
   return (
     <ResponsivePicker
       open={open}
-      onOpenChange={(o) => setOpen(o && !disabled)}
+      onOpenChange={openChange}
       title={title ?? ariaLabel}
       align={align}
       contentClassName="flex w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[calc(100vw-1rem)] flex-col gap-1 p-1.5"
@@ -237,20 +284,30 @@ export function LocationTreeSelect({
             aria-label={ariaLabel}
             aria-haspopup="tree"
             aria-expanded={open}
-            title={label ?? undefined}
+            title={(multiple ? multiTitle : label) || undefined}
             className={cn(
               'flex w-full min-w-0 items-center gap-2 rounded-md border bg-background text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
               size === 'sm' ? 'h-8 px-2' : 'h-9 px-3',
               className,
             )}
           >
-            {selected ? (
+            {multiple && multiNodes.length > 1 ? (
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className="shrink-0 rounded bg-muted px-1.5 text-xs font-medium tabular-nums">{multiNodes.length}</span>
+                <span className="truncate">{multiNodes.map((n) => n.name).join(', ')}</span>
+              </span>
+            ) : multiple && multiNodes.length === 1 ? (
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className="ident shrink-0 text-muted-foreground">{multiNodes[0]!.code}</span>
+                <span className="truncate">{locationLabel(multiNodes[0]!.path, locationRows)}</span>
+              </span>
+            ) : selected ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span className="ident shrink-0 text-muted-foreground">{selected.code}</span>
                 <span className="truncate">{label}</span>
               </span>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">{noneLabel ?? tr('Выберите место')}</span>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">{noneLabel ?? (multiple ? tr('Выберите места') : tr('Выберите место'))}</span>
             )}
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
@@ -306,7 +363,8 @@ export function LocationTreeSelect({
             const n = r.node
             const kids = childrenOf.get(n.id)?.length ?? 0
             const isOpen = expanded.has(n.id)
-            const isSel = n.id === value
+            const isSel = chosenSet.has(n.id)
+            const inside = insideCount.get(n.id) ?? 0
             return (
               <div
                 key={n.id}
@@ -315,6 +373,7 @@ export function LocationTreeSelect({
                 aria-level={r.depth + 1}
                 aria-expanded={kids ? isOpen : undefined}
                 aria-selected={isSel}
+                aria-checked={multiple ? isSel : undefined}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(n.id)}
                 className={cn('flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-2 text-sm md:min-h-9', i === active && 'bg-accent', isSel && 'font-medium')}
@@ -337,10 +396,23 @@ export function LocationTreeSelect({
                 ) : (
                   <span className="size-10 shrink-0 md:size-7" aria-hidden />
                 )}
+                {multiple && (
+                  <span
+                    aria-hidden
+                    className={cn('mr-1 flex size-5 shrink-0 items-center justify-center rounded border md:size-4', isSel ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background')}
+                  >
+                    {isSel && <Check className="size-3.5" />}
+                  </span>
+                )}
                 <span className={cn('ident shrink-0 text-muted-foreground', r.match && 'text-foreground')}>{n.code}</span>
                 <span className={cn('min-w-0 flex-1 truncate', r.dim && 'text-muted-foreground')}>{n.name}</span>
+                {inside > 0 && (
+                  <span className="shrink-0 rounded-full bg-primary/15 px-1.5 text-xs font-medium tabular-nums text-foreground" title={tr('Отмечено внутри: {{n}}', { n: inside })}>
+                    {inside}
+                  </span>
+                )}
                 {kids > 0 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{kids}</span>}
-                {isSel && <Check className="size-4 shrink-0" aria-hidden />}
+                {isSel && !multiple && <Check className="size-4 shrink-0" aria-hidden />}
               </div>
             )
           })}
@@ -348,6 +420,19 @@ export function LocationTreeSelect({
           {!q && nodes.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{tr('В проекте пока нет мест.')}</p>}
           {overflow && <p className="px-2 py-2 text-xs text-muted-foreground">{tr('Показаны первые {{n}}. Уточните поиск.', { n: RENDER_LIMIT })}</p>}
         </div>
+        {multiple && (
+          <div className="flex shrink-0 items-center gap-2 border-t px-1 pt-1.5">
+            <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{tr('Выбрано: {{n}}', { n: draft.length })}</span>
+            {draft.length > 0 && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setDraft([])}>
+                {tr('Снять все')}
+              </Button>
+            )}
+            <Button type="button" size="sm" className="max-md:h-10 max-md:px-5" onClick={() => openChange(false)}>
+              {tr('Готово')}
+            </Button>
+          </div>
+        )}
     </ResponsivePicker>
   )
 }

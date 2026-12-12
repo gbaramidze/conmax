@@ -246,6 +246,8 @@ export interface CardComment {
   id: string
   author_id: string | null
   body: string
+  /** Оформленный текст (Tiptap); нет — показывается простой body */
+  body_doc: unknown
   /** Комментарий от «Автоматизации» */
   is_system: boolean
   /** Комментарий к вложению этой карточки («Комментировать» в меню вложения) */
@@ -285,6 +287,8 @@ export interface LinkedCard {
 export interface CardDetail {
   id: string
   description: string
+  /** Оформленное описание (Tiptap); нет — показывается простой description */
+  description_doc: unknown
   created_by: string | null
   checklists: Checklist[]
   attachments: CardAttachment[]
@@ -297,13 +301,13 @@ export const cardDetailQuery = (id: string) =>
     queryKey: ['board-card', id],
     queryFn: async (): Promise<CardDetail | null> => {
       const [card, checklists, items, comments, activity, attachments] = await Promise.all([
-        supabase.from('board_cards').select('id, description, created_by').eq('id', id).maybeSingle(),
+        supabase.from('board_cards').select('id, description, description_doc, created_by').eq('id', id).maybeSingle(),
         supabase.from('board_checklists').select('id, title, position').eq('card_id', id).order('position'),
         supabase.from('board_checklist_items').select('id, checklist_id, title, done, position, assignee_id').eq('card_id', id).order('position'),
         supabase
           .from('board_comments')
           .select(
-            'id, author_id, body, is_system, created_at, edited_at, attachment_id, attachment:board_card_attachments(id, name, document_id, linked_card_id, file:files(id, name, mime, size_bytes, storage_key), linked:board_cards!board_card_attachments_linked_card_id_fkey(id, title, archived_at, completed, board:boards(id, title, kind)))',
+            'id, author_id, body, body_doc, is_system, created_at, edited_at, attachment_id, attachment:board_card_attachments(id, name, document_id, linked_card_id, file:files(id, name, mime, size_bytes, storage_key), linked:board_cards!board_card_attachments_linked_card_id_fkey(id, title, archived_at, completed, board:boards(id, title, kind)))',
           ).eq('card_id', id).order('created_at', { ascending: false }),
         supabase.from('board_activity').select('id, actor_id, kind, data, created_at').eq('card_id', id).order('created_at', { ascending: false }).limit(200),
         supabase
@@ -458,6 +462,7 @@ export async function createCard(boardId: string, listId: string, title: string,
 }
 export type CardPatch = Partial<Pick<BoardCard, 'list_id' | 'title' | 'position' | 'start_date' | 'due_at' | 'due_done' | 'cover' | 'archived_at' | 'completed' | 'visibility' | 'cover_attachment_id'>> & {
   description?: string
+  description_doc?: unknown
 }
 export async function updateCard(id: string, patch: CardPatch) {
   check(await supabase.from('board_cards').update(patch as never).eq('id', id))
@@ -600,15 +605,20 @@ export async function deleteAttachment(id: string) {
   if (!data?.length) throw new Error('forbidden')
 }
 
-export async function addComment(card: Pick<BoardCard, 'id' | 'board_id'>, body: string, attachmentId?: string | null) {
+/** Текст с оформлением: документ редактора и простой текст рядом (по нему сервер ищет @упоминания) */
+export interface RichText {
+  doc: unknown
+  text: string
+}
+export async function addComment(card: Pick<BoardCard, 'id' | 'board_id'>, body: RichText, attachmentId?: string | null) {
   check(
     await supabase
       .from('board_comments')
-      .insert({ board_id: card.board_id, card_id: card.id, body: body.trim(), ...(attachmentId ? { attachment_id: attachmentId } : {}) } as never),
+      .insert({ board_id: card.board_id, card_id: card.id, body: body.text.trim(), body_doc: body.doc, ...(attachmentId ? { attachment_id: attachmentId } : {}) } as never),
   )
 }
-export async function editComment(id: string, body: string) {
-  check(await supabase.from('board_comments').update({ body: body.trim(), edited_at: new Date().toISOString() } as never).eq('id', id))
+export async function editComment(id: string, body: RichText) {
+  check(await supabase.from('board_comments').update({ body: body.text.trim(), body_doc: body.doc, edited_at: new Date().toISOString() } as never).eq('id', id))
 }
 export async function deleteComment(id: string) {
   check(await supabase.from('board_comments').delete().eq('id', id))

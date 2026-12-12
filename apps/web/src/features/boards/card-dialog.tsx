@@ -36,7 +36,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -86,10 +86,13 @@ import {
   type CardPatch,
   type CommentAttachment,
   type Checklist,
+  type RichText,
 } from '@/features/boards/api'
 import { InlineInput } from '@/features/boards/board-canvas'
 import { CoverPhoto, DUE_CLASS, dueTitle, formatDue, formatDay, LabelPill } from '@/features/boards/card-face'
-import { MentionText, MentionTextarea } from '@/features/boards/mention-textarea'
+import { RichEditor, RichView } from '@/features/boards/rich-text'
+import { fileLook } from '@/features/documents/file-look'
+import type { ViewerItem } from '@/features/documents/file-viewer'
 import { AutomationBadge } from '@/features/boards/automations'
 import { ProjectFilePicker } from '@/features/boards/project-file-picker'
 import { boardMemberIds, cardGuestCandidates, cardGuests, cardMemberCandidates, iAmBoardMember, type BoardPerson } from '@/features/boards/people'
@@ -108,6 +111,14 @@ const fail = (e?: unknown) => {
         : tr('Не удалось сохранить. Попробуйте ещё раз.'),
   )
 }
+// Окно просмотра файлов карточки: грузится только когда открыли файл
+const FileViewer = lazy(() => import('@/features/documents/file-viewer').then((m) => ({ default: m.FileViewer })))
+type CardFile = NonNullable<CardAttachment['file']>
+/** Открыть файл вложения: в окне просмотра, а что показать нельзя — в браузере */
+const ViewFileContext = createContext<(f: CardFile, name: string) => void>(() => {})
+const useViewFile = () => useContext(ViewFileContext)
+
+const EMPTY_RICH: RichText = { doc: null, text: '' }
 const timeFmt = () => new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 /** Обратная сторона карточки: всё о ней в одном окне, как в Trello. Открывается по `?card=` в адресе доски. */
@@ -169,6 +180,20 @@ function CardBody({
   const qc = useQueryClient()
   const boardId = data.board.id
   const { data: detail } = useQuery(cardDetailQuery(card.id))
+  const [viewing, setViewing] = useState<{ files: ViewerItem[]; start: string } | null>(null)
+  const viewFile = useCallback(
+    (f: CardFile, name: string) => {
+      if (!fileLook({ ...f, name })) {
+        void openFile(f.storage_key).catch(() => toast.error(tr('Не удалось открыть файл.')))
+        return
+      }
+      // листать можно все файлы карточки, в порядке списка вложений
+      const files: ViewerItem[] = (detail?.attachments ?? []).flatMap((a) => (a.file ? [{ ...a.file, name: a.name }] : []))
+      if (!files.some((x) => x.id === f.id)) files.unshift({ ...f, name })
+      setViewing({ files, start: f.id })
+    },
+    [detail],
+  )
   const list = data.lists.find((l) => l.id === card.list_id)
   const labelsById = useMemo(() => new Map(data.labels.map((l) => [l.id, l])), [data.labels])
   const cardLabels = card.label_ids.map((id) => labelsById.get(id)).filter((l) => !!l).sort((a, b) => a!.position - b!.position)
@@ -250,229 +275,237 @@ function CardBody({
   )
 
   return (
-    <div className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col">
-      {card.cover_attachment_id && card.cover_image ? (
-        <div className="flex h-36 shrink-0 justify-center bg-muted sm:h-48">
-          <CoverPhoto image={card.cover_image} full className="h-full w-auto max-w-full object-contain" />
-        </div>
-      ) : (
-        card.cover && <div className="h-20 shrink-0 sm:h-24" style={{ background: LABEL_STYLE[card.cover].bg }} aria-hidden />
-      )}
+    <ViewFileContext.Provider value={viewFile}>
+      <div className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col">
+        {card.cover_attachment_id && card.cover_image ? (
+          <div className="flex h-36 shrink-0 justify-center bg-muted sm:h-48">
+            <CoverPhoto image={card.cover_image} full className="h-full w-auto max-w-full object-contain" />
+          </div>
+        ) : (
+          card.cover && <div className="h-20 shrink-0 sm:h-24" style={{ background: LABEL_STYLE[card.cover].bg }} aria-hidden />
+        )}
 
-      {/* Шапка: колонка (перенос), обложка, меню, закрыть */}
-      <header className="flex shrink-0 items-center gap-2 border-b px-4 py-2.5 sm:px-5">
-        <MovePopover
-          data={data}
-          card={card}
-          trigger={
-            <Button type="button" size="sm" variant="secondary" className="h-7 min-w-0 max-w-[60%] gap-1 px-2 font-medium" aria-label={tr('Колонка карточки: {{list}}. Переместить', { list: list?.title ?? '' })}>
-              <span className="truncate">{list?.title}</span>
-              <ChevronDown className="size-3.5" aria-hidden />
-            </Button>
-          }
-        />
-        <div className="ml-auto flex items-center gap-0.5">
-          <CoverPicker
-            value={card.cover}
-            hasPhoto={!!card.cover_attachment_id}
-            onChange={(c) => void patch(c ? { cover: c, cover_attachment_id: null } : { cover: null, cover_attachment_id: null })}
+        {/* Шапка: колонка (перенос), обложка, меню, закрыть */}
+        <header className="flex shrink-0 items-center gap-2 border-b px-4 py-2.5 sm:px-5">
+          <MovePopover
+            data={data}
+            card={card}
             trigger={
-              <Button type="button" size="icon-sm" variant="ghost" aria-label={tr('Обложка')} title={tr('Обложка')}>
-                <ImageIcon />
+              <Button type="button" size="sm" variant="secondary" className="h-7 min-w-0 max-w-[60%] gap-1 px-2 font-medium" aria-label={tr('Колонка карточки: {{list}}. Переместить', { list: list?.title ?? '' })}>
+                <span className="truncate">{list?.title}</span>
+                <ChevronDown className="size-3.5" aria-hidden />
               </Button>
             }
           />
-          <CardMenu data={data} card={card} patch={patch} onClose={onClose} />
-          <DialogClose asChild>
-            <Button type="button" size="icon-sm" variant="ghost" aria-label={tr('Закрыть')}>
-              <X />
-            </Button>
-          </DialogClose>
-        </div>
-      </header>
-
-      {card.archived_at && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 bg-[#f5cd47]/80 px-5 py-2.5 text-sm text-[#533f04]">
-          <Archive className="size-4" /> {tr('Карточка в архиве.')}
-        </div>
-      )}
-
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:overflow-hidden">
-        {/* Левая часть: всё о карточке */}
-        <div className="flex min-w-0 flex-col gap-6 px-4 py-5 sm:px-6 md:overflow-y-auto">
-          <div className="flex items-start gap-2.5">
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={card.completed}
-              aria-label={card.completed ? tr('Снять отметку «выполнено»') : tr('Отметить карточку выполненной')}
-              title={card.completed ? tr('Снять отметку «выполнено»') : tr('Отметить карточку выполненной')}
-              onClick={() => void patch({ completed: !card.completed })}
-              className={cn(
-                'mt-2 grid size-5 shrink-0 place-items-center rounded-full border-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                card.completed ? 'border-[#1f845a] bg-[#1f845a] text-white' : 'border-muted-foreground/70 hover:border-foreground',
-              )}
-            >
-              {card.completed && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
-            </button>
-            <div className="min-w-0 flex-1">
-              <DialogTitle asChild>
-                <TitleEditor key={card.title} value={card.title} onSave={(title) => patch({ title })} />
-              </DialogTitle>
-              <DialogDescription className="sr-only">{tr('Карточка в колонке «{{list}}»', { list: list?.title ?? '' })}</DialogDescription>
-              {isShared && <VisibilityLine card={card} candidates={candidates} isAuthor={isAuthor} membersSet={membersSet} patch={patch} run={run} />}
-            </div>
-          </div>
-
-          {/* Кнопки «добавить на карточку» */}
-          <div className="-mt-2 flex flex-wrap gap-2 sm:pl-8">
-            {labelsPicker(
-              <Button type="button" variant="outline" size="sm" className={actionBtn}>
-                <Tag /> {tr('Метки')}
-              </Button>,
-            )}
-            {datesPicker(
-              <Button type="button" variant="outline" size="sm" className={actionBtn}>
-                <Clock /> {tr('Даты')}
-              </Button>,
-            )}
-            <ChecklistAdd
-              onAdd={(title) => run(() => createChecklist(card, title, Math.max(0, ...(detail?.checklists ?? []).map((c) => c.position)) + POS_STEP))}
+          <div className="ml-auto flex items-center gap-0.5">
+            <CoverPicker
+              value={card.cover}
+              hasPhoto={!!card.cover_attachment_id}
+              onChange={(c) => void patch(c ? { cover: c, cover_attachment_id: null } : { cover: null, cover_attachment_id: null })}
               trigger={
-                <Button type="button" variant="outline" size="sm" className={actionBtn}>
-                  <CheckSquare /> {tr('Чек-лист')}
+                <Button type="button" size="icon-sm" variant="ghost" aria-label={tr('Обложка')} title={tr('Обложка')}>
+                  <ImageIcon />
                 </Button>
               }
             />
-            {(isShared || !membersSet.size) &&
-              membersPicker(
+            <CardMenu data={data} card={card} patch={patch} onClose={onClose} />
+            <DialogClose asChild>
+              <Button type="button" size="icon-sm" variant="ghost" aria-label={tr('Закрыть')}>
+                <X />
+              </Button>
+            </DialogClose>
+          </div>
+        </header>
+
+        {card.archived_at && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 bg-[#f5cd47]/80 px-5 py-2.5 text-sm text-[#533f04]">
+            <Archive className="size-4" /> {tr('Карточка в архиве.')}
+          </div>
+        )}
+
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:overflow-hidden">
+          {/* Левая часть: всё о карточке */}
+          <div className="flex min-w-0 flex-col gap-6 px-4 py-5 sm:px-6 md:overflow-y-auto">
+            <div className="flex items-start gap-2.5">
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={card.completed}
+                aria-label={card.completed ? tr('Снять отметку «выполнено»') : tr('Отметить карточку выполненной')}
+                title={card.completed ? tr('Снять отметку «выполнено»') : tr('Отметить карточку выполненной')}
+                onClick={() => void patch({ completed: !card.completed })}
+                className={cn(
+                  'mt-2 grid size-5 shrink-0 place-items-center rounded-full border-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                  card.completed ? 'border-[#1f845a] bg-[#1f845a] text-white' : 'border-muted-foreground/70 hover:border-foreground',
+                )}
+              >
+                {card.completed && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+              </button>
+              <div className="min-w-0 flex-1">
+                <DialogTitle asChild>
+                  <TitleEditor key={card.title} value={card.title} onSave={(title) => patch({ title })} />
+                </DialogTitle>
+                <DialogDescription className="sr-only">{tr('Карточка в колонке «{{list}}»', { list: list?.title ?? '' })}</DialogDescription>
+                {isShared && <VisibilityLine card={card} candidates={candidates} isAuthor={isAuthor} membersSet={membersSet} patch={patch} run={run} />}
+              </div>
+            </div>
+
+            {/* Кнопки «добавить на карточку» */}
+            <div className="-mt-2 flex flex-wrap gap-2 sm:pl-8">
+              {labelsPicker(
                 <Button type="button" variant="outline" size="sm" className={actionBtn}>
-                  <UserRound /> {tr('Участники')}
+                  <Tag /> {tr('Метки')}
                 </Button>,
               )}
-            {attachPicker(
-              <Button type="button" variant="outline" size="sm" className={actionBtn}>
-                <Paperclip /> {tr('Вложение')}
-              </Button>,
-            )}
-          </div>
-
-          {/* Участники, метки, даты */}
-          {(cardLabels.length > 0 || card.member_ids.length > 0 || card.due_at || card.start_date) && (
-            <div className="flex flex-wrap gap-x-6 gap-y-4 sm:pl-8">
-              {card.member_ids.length > 0 && (
-                <Field label={tr('Участники')}>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {card.member_ids.map((id) => {
-                      const p = people.get(id)
-                      return (
-                        <span key={id} title={p?.full_name}>
-                          <UserAvatar name={p?.full_name ?? '?'} path={p?.avatar_path} className="size-8 text-xs" />
-                        </span>
-                      )
-                    })}
-                    {membersPicker(
-                      <Button type="button" variant="secondary" size="icon-sm" className="rounded-full" aria-label={tr('Изменить участников')}>
-                        <Plus />
-                      </Button>,
-                    )}
-                  </div>
-                </Field>
+              {datesPicker(
+                <Button type="button" variant="outline" size="sm" className={actionBtn}>
+                  <Clock /> {tr('Даты')}
+                </Button>,
               )}
-              {cardLabels.length > 0 && (
-                <Field label={tr('Метки')}>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {cardLabels.map((l) => (
-                      <LabelPill key={l!.id} label={l!} className="h-8 px-3 text-sm" />
-                    ))}
-                    {labelsPicker(
-                      <Button type="button" variant="secondary" size="icon-sm" aria-label={tr('Изменить метки')}>
-                        <Plus />
-                      </Button>,
-                    )}
-                  </div>
-                </Field>
-              )}
-              {(card.due_at || card.start_date) && (
-                <Field label={card.due_at ? tr('Срок') : tr('Начало')}>
-                  <div className="flex min-w-0 items-center gap-2">
-                    {card.due_at && (
-                      <input
-                        type="checkbox"
-                        checked={card.due_done}
-                        onChange={(e) => void patch({ due_done: e.target.checked })}
-                        aria-label={tr('Срок выполнен')}
-                        className="size-4 shrink-0 accent-[#1f845a]"
-                      />
-                    )}
-                    {datesPicker(
-                      <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 min-w-0 shrink flex-wrap justify-start whitespace-normal py-1 text-left font-normal">
-                        {card.start_date && formatDay(card.start_date)}
-                        {card.start_date && card.due_at && ' – '}
-                        {card.due_at && formatDue(card.due_at)}
-                        {due && due !== 'later' && <span className={cn('ml-1 rounded px-1 text-xs font-medium', DUE_CLASS[due])}>{dueTitle(due)}</span>}
-                        <ChevronDown className="size-3.5 opacity-60" aria-hidden />
-                      </Button>,
-                    )}
-                  </div>
-                </Field>
+              <ChecklistAdd
+                onAdd={(title) => run(() => createChecklist(card, title, Math.max(0, ...(detail?.checklists ?? []).map((c) => c.position)) + POS_STEP))}
+                trigger={
+                  <Button type="button" variant="outline" size="sm" className={actionBtn}>
+                    <CheckSquare /> {tr('Чек-лист')}
+                  </Button>
+                }
+              />
+              {(isShared || !membersSet.size) &&
+                membersPicker(
+                  <Button type="button" variant="outline" size="sm" className={actionBtn}>
+                    <UserRound /> {tr('Участники')}
+                  </Button>,
+                )}
+              {attachPicker(
+                <Button type="button" variant="outline" size="sm" className={actionBtn}>
+                  <Paperclip /> {tr('Вложение')}
+                </Button>,
               )}
             </div>
-          )}
 
-          {/* Описание */}
-          <Section
-            icon={<AlignLeft />}
-            title={tr('Описание')}
-            actions={
-              !descEditing && !!detail?.description.trim() ? (
-                <Button type="button" size="sm" variant="secondary" onClick={() => setDescEditing(true)}>
-                  {tr('Изменить')}
-                </Button>
-              ) : undefined
-            }
-          >
-            {detail ? (
-              <DescriptionEditor
-                key={detail.description}
-                value={detail.description}
-                people={candidates}
-                mentionable={mentionable}
-                editing={descEditing}
-                onEditingChange={setDescEditing}
-                onSave={(description) => patch({ description }, false)}
-              />
-            ) : (
-              <div className="h-14 animate-pulse rounded-md bg-muted" />
+            {/* Участники, метки, даты */}
+            {(cardLabels.length > 0 || card.member_ids.length > 0 || card.due_at || card.start_date) && (
+              <div className="flex flex-wrap gap-x-6 gap-y-4 sm:pl-8">
+                {card.member_ids.length > 0 && (
+                  <Field label={tr('Участники')}>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {card.member_ids.map((id) => {
+                        const p = people.get(id)
+                        return (
+                          <span key={id} title={p?.full_name}>
+                            <UserAvatar name={p?.full_name ?? '?'} path={p?.avatar_path} className="size-8 text-xs" />
+                          </span>
+                        )
+                      })}
+                      {membersPicker(
+                        <Button type="button" variant="secondary" size="icon-sm" className="rounded-full" aria-label={tr('Изменить участников')}>
+                          <Plus />
+                        </Button>,
+                      )}
+                    </div>
+                  </Field>
+                )}
+                {cardLabels.length > 0 && (
+                  <Field label={tr('Метки')}>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {cardLabels.map((l) => (
+                        <LabelPill key={l!.id} label={l!} className="h-8 px-3 text-sm" />
+                      ))}
+                      {labelsPicker(
+                        <Button type="button" variant="secondary" size="icon-sm" aria-label={tr('Изменить метки')}>
+                          <Plus />
+                        </Button>,
+                      )}
+                    </div>
+                  </Field>
+                )}
+                {(card.due_at || card.start_date) && (
+                  <Field label={card.due_at ? tr('Срок') : tr('Начало')}>
+                    <div className="flex min-w-0 items-center gap-2">
+                      {card.due_at && (
+                        <input
+                          type="checkbox"
+                          checked={card.due_done}
+                          onChange={(e) => void patch({ due_done: e.target.checked })}
+                          aria-label={tr('Срок выполнен')}
+                          className="size-4 shrink-0 accent-[#1f845a]"
+                        />
+                      )}
+                      {datesPicker(
+                        <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 min-w-0 shrink flex-wrap justify-start whitespace-normal py-1 text-left font-normal">
+                          {card.start_date && formatDay(card.start_date)}
+                          {card.start_date && card.due_at && ' – '}
+                          {card.due_at && formatDue(card.due_at)}
+                          {due && due !== 'later' && <span className={cn('ml-1 rounded px-1 text-xs font-medium', DUE_CLASS[due])}>{dueTitle(due)}</span>}
+                          <ChevronDown className="size-3.5 opacity-60" aria-hidden />
+                        </Button>,
+                      )}
+                    </div>
+                  </Field>
+                )}
+              </div>
             )}
-          </Section>
 
-          {/* Вложения */}
-          {!!detail?.attachments.length && (
-            <AttachmentsSection
-              card={card}
-              attachments={detail.attachments}
-              canManage={canManage}
-              meId={meId}
-              run={run}
-              patch={patch}
-              picker={attachPicker}
-              onComment={(attachment) => setCommentSeed((s) => ({ attachment, n: (s?.n ?? 0) + 1 }))}
-            />
-          )}
+            {/* Описание */}
+            <Section
+              icon={<AlignLeft />}
+              title={tr('Описание')}
+              actions={
+                !descEditing && !!detail?.description.trim() ? (
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setDescEditing(true)}>
+                    {tr('Изменить')}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {detail ? (
+                <DescriptionEditor
+                  key={detail.description}
+                  doc={detail.description_doc}
+                  value={detail.description}
+                  people={candidates}
+                  mentionable={mentionable}
+                  editing={descEditing}
+                  onEditingChange={setDescEditing}
+                  onSave={(v) => patch({ description: v.text, description_doc: v.doc }, false)}
+                />
+              ) : (
+                <div className="h-14 animate-pulse rounded-md bg-muted" />
+              )}
+            </Section>
 
-          {/* Чек-листы */}
-          {detail?.checklists.map((cl) => (
-            <ChecklistBlock key={cl.id} checklist={cl} card={card} run={run} assign={assign} />
-          ))}
+            {/* Вложения */}
+            {!!detail?.attachments.length && (
+              <AttachmentsSection
+                card={card}
+                attachments={detail.attachments}
+                canManage={canManage}
+                meId={meId}
+                run={run}
+                patch={patch}
+                picker={attachPicker}
+                onComment={(attachment) => setCommentSeed((s) => ({ attachment, n: (s?.n ?? 0) + 1 }))}
+              />
+            )}
+
+            {/* Чек-листы */}
+            {detail?.checklists.map((cl) => (
+              <ChecklistBlock key={cl.id} checklist={cl} card={card} run={run} assign={assign} />
+            ))}
+          </div>
+
+          {/* Правая часть: комментарии и история */}
+          <aside className="flex min-w-0 flex-col border-t bg-muted/50 px-4 py-5 sm:px-5 md:overflow-y-auto md:border-l md:border-t-0">
+            <ActivityBlock card={card} comments={detail?.comments} activity={detail?.activity} people={people} mentionable={mentionable} meId={meId} run={run} seed={commentSeed} />
+          </aside>
         </div>
-
-        {/* Правая часть: комментарии и история */}
-        <aside className="flex min-w-0 flex-col border-t bg-muted/50 px-4 py-5 sm:px-5 md:overflow-y-auto md:border-l md:border-t-0">
-          <ActivityBlock card={card} comments={detail?.comments} activity={detail?.activity} people={people} mentionable={mentionable} meId={meId} run={run} seed={commentSeed} />
-        </aside>
       </div>
-    </div>
+      {viewing && (
+        <Suspense fallback={null}>
+          <FileViewer files={viewing.files} start={viewing.start} onClose={() => setViewing(null)} />
+        </Suspense>
+      )}
+    </ViewFileContext.Provider>
   )
 }
 
@@ -756,7 +789,8 @@ function AttachmentRow({
   const isCover = card.cover_attachment_id === a.id
   const linked = a.linked
   const title = a.linked_card_id ? (linked?.title ?? tr('Нет доступа к карточке')) : a.name
-  const openFileNow = () => void openFile(a.file!.storage_key).catch(() => toast.error(tr('Не удалось открыть файл.')))
+  const viewFile = useViewFile()
+  const openFileNow = () => viewFile(a.file!, a.name)
 
   const meta = [
     a.linked_card_id
@@ -891,26 +925,36 @@ function AttachmentRow({
 }
 
 function AttachmentThumb({ a }: { a: CardAttachment }) {
+  const viewFile = useViewFile()
   const isImage = !!a.file && a.file.mime.startsWith('image/')
   const { data: url } = useQuery({ ...signedUrlQuery(a.file?.storage_key ?? ''), enabled: isImage })
   const box = 'grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground'
   if (isImage && url) {
     return (
-      <button type="button" className={box} onClick={() => window.open(url, '_blank', 'noopener')} aria-label={tr('Открыть {{name}}', { name: a.name })}>
+      <button type="button" className={box} onClick={() => viewFile(a.file!, a.name)} aria-label={tr('Открыть {{name}}', { name: a.name })}>
         <img src={url} alt="" loading="lazy" className="size-full object-cover" />
       </button>
     )
   }
   const ext = /\.([A-Za-z0-9]{1,5})$/.exec(a.file?.name ?? '')?.[1]?.toUpperCase()
+  const icon = a.document_id ? <FileText className="size-5" /> : ext ? <span className="text-xs font-semibold">{ext}</span> : <FileIcon className="size-5" />
+  if (a.file) {
+    return (
+      <button type="button" className={cn(box, 'hover:bg-muted/70')} onClick={() => viewFile(a.file!, a.name)} aria-label={tr('Открыть {{name}}', { name: a.name })}>
+        {icon}
+      </button>
+    )
+  }
   return (
     <span className={box} aria-hidden>
-      {a.document_id ? <FileText className="size-5" /> : ext ? <span className="text-xs font-semibold">{ext}</span> : <FileIcon className="size-5" />}
+      {icon}
     </span>
   )
 }
 
 /** Плашка-ссылка на вложение (в комментарии и в поле ввода): миниатюра или значок и название; открывает файл, документ или карточку */
 function AttachmentRef({ a }: { a: CommentAttachment }) {
+  const viewFile = useViewFile()
   const { code } = useParams({ strict: false }) as { code?: string }
   const isImage = !!a.file && a.file.mime.startsWith('image/')
   const { data: url } = useQuery({ ...signedUrlQuery(a.file?.storage_key ?? ''), enabled: isImage })
@@ -940,9 +984,9 @@ function AttachmentRef({ a }: { a: CommentAttachment }) {
     )
   }
   if (a.file) {
-    const key = a.file.storage_key
+    const file = a.file
     return (
-      <button type="button" className={cls} title={tr('Открыть {{name}}', { name: title })} onClick={() => void openFile(key).catch(() => toast.error(tr('Не удалось открыть файл.')))}>
+      <button type="button" className={cls} title={tr('Открыть {{name}}', { name: title })} onClick={() => viewFile(file, a.name)}>
         {inner}
       </button>
     )
@@ -1070,6 +1114,7 @@ function TitleEditor({ value, onSave }: { value: string; onSave: (v: string) => 
 }
 
 function DescriptionEditor({
+  doc,
   value,
   people,
   mentionable,
@@ -1077,20 +1122,20 @@ function DescriptionEditor({
   onEditingChange: setEditing,
   onSave,
 }: {
+  doc: unknown
   value: string
   people: BoardPerson[]
   mentionable: BoardPerson[]
   editing: boolean
   onEditingChange: (v: boolean) => void
-  onSave: (v: string) => Promise<void>
+  onSave: (v: RichText) => Promise<void>
 }) {
-  const [v, setV] = useState(value)
   const [busy, setBusy] = useState(false)
+  const draft = useRef<RichText | null>(null)
   if (!editing) {
+    // Нажатие по тексту не открывает правку: в нём ссылки. Править — кнопкой «Изменить» в заголовке раздела
     return value.trim() ? (
-      <button type="button" onClick={() => setEditing(true)} className="w-full whitespace-pre-wrap break-words rounded-md text-left text-sm leading-6 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring">
-        <MentionText text={value} people={people} />
-      </button>
+      <RichView doc={doc} text={value} people={people} />
     ) : (
       <button
         type="button"
@@ -1101,48 +1146,35 @@ function DescriptionEditor({
       </button>
     )
   }
+  const save = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await onSave(draft.current ?? { doc, text: value })
+    } finally {
+      setBusy(false)
+    }
+    setEditing(false)
+  }
   return (
     <div className="flex flex-col gap-2">
-      <MentionTextarea
-        autoFocus
-        value={v}
-        onValueChange={setV}
+      <RichEditor
+        autofocus
+        doc={doc}
+        text={value}
         people={mentionable}
-        rows={8}
-        maxLength={20000}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation()
-            setV(value)
-            setEditing(false)
-          }
-        }}
-        aria-label={tr('Описание')}
-        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-6 outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        placeholder={mentionable.length ? tr('Добавьте более подробное описание… @ — упомянуть коллегу') : tr('Добавьте более подробное описание…')}
+        ariaLabel={tr('Описание')}
+        minHeight="min-h-40"
+        onChange={(v) => (draft.current = v)}
+        onSubmit={() => void save()}
+        onCancel={() => setEditing(false)}
       />
       <div className="flex gap-2">
-        <Button
-          type="button"
-          size="sm"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            await onSave(v)
-            setBusy(false)
-            setEditing(false)
-          }}
-        >
-          {tr('Сохранить')}
+        <Button type="button" size="sm" disabled={busy} title="Ctrl+Enter" onClick={() => void save()}>
+          {busy ? tr('Сохраняем…') : tr('Сохранить')}
         </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setV(value)
-            setEditing(false)
-          }}
-        >
+        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
           {tr('Отмена')}
         </Button>
       </div>
@@ -1550,7 +1582,8 @@ function ActivityBlock({
   seed: { attachment: CardAttachment; n: number } | null
 }) {
   const [details, setDetails] = useState(true)
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState<RichText>(EMPTY_RICH)
+  const [composerKey, setComposerKey] = useState(0)
   const [focused, setFocused] = useState(false)
   const [attachTo, setAttachTo] = useState<CommentAttachment | null>(null)
 
@@ -1560,11 +1593,10 @@ function ActivityBlock({
     setFocused(true)
     // поле комментария — после закрытия меню вложения
     setTimeout(() => {
-      const el = document.getElementById('card-comment-input') as HTMLTextAreaElement | null
+      const el = document.getElementById('card-comment-input')
       if (!el) return
       el.scrollIntoView({ block: 'center', behavior: 'smooth' })
       el.focus()
-      el.setSelectionRange(el.value.length, el.value.length)
     }, 50)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed?.n])
@@ -1580,10 +1612,11 @@ function ActivityBlock({
   }, [comments, activity, details])
 
   const submit = async () => {
-    if (!draft.trim()) return
+    if (!draft.text.trim()) return
     const body = draft
     const attachmentId = attachTo?.id ?? null
-    setDraft('')
+    setDraft(EMPTY_RICH)
+    setComposerKey((k) => k + 1)
     setAttachTo(null)
     setFocused(false)
     await run(() => addComment(card, body, attachmentId))
@@ -1611,26 +1644,32 @@ function ActivityBlock({
               </Button>
             </div>
           )}
-          <MentionTextarea
-            value={draft}
-            onValueChange={setDraft}
-            people={mentionable}
-            rows={focused || draft ? 3 : 1}
-            maxLength={10000}
-            onFocus={() => setFocused(true)}
-            onBlur={() => !draft && !attachTo && setFocused(false)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void submit()
-              if (e.key === 'Escape') e.currentTarget.blur()
-            }}
-            placeholder={mentionable.length ? tr('Напишите комментарий… @ — упомянуть коллегу') : tr('Напишите комментарий…')}
-            aria-label={tr('Комментарий')}
-            id="card-comment-input"
-            className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          />
-          {(focused || draft || attachTo) && (
+          {focused || attachTo ? (
+            <RichEditor
+              key={composerKey}
+              autofocus
+              id="card-comment-input"
+              people={mentionable}
+              placeholder={mentionable.length ? tr('Напишите комментарий… @ — упомянуть коллегу') : tr('Напишите комментарий…')}
+              ariaLabel={tr('Комментарий')}
+              minHeight="min-h-20"
+              onChange={setDraft}
+              onSubmit={() => void submit()}
+              onCancel={() => !draft.text.trim() && !attachTo && setFocused(false)}
+              onBlur={() => !draft.text.trim() && !attachTo && setFocused(false)}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setFocused(true)}
+              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-left text-sm text-muted-foreground shadow-xs outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {mentionable.length ? tr('Напишите комментарий… @ — упомянуть коллегу') : tr('Напишите комментарий…')}
+            </button>
+          )}
+          {(focused || attachTo) && (
             <div>
-              <Button type="button" size="sm" disabled={!draft.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => void submit()}>
+              <Button type="button" size="sm" title="Ctrl+Enter" disabled={!draft.text.trim()} onMouseDown={(e) => e.preventDefault()} onClick={() => void submit()}>
                 {tr('Сохранить')}
               </Button>
             </div>
@@ -1680,7 +1719,7 @@ function CommentRow({
   run: (fn: () => Promise<unknown>) => Promise<void>
 }) {
   const [editing, setEditing] = useState(false)
-  const [v, setV] = useState(c.body)
+  const [v, setV] = useState<RichText>({ doc: c.body_doc, text: c.body })
   const author = people.get(c.author_id ?? '')
   return (
     <li className="flex gap-3">
@@ -1706,21 +1745,30 @@ function CommentRow({
         )}
         {editing ? (
           <div className="mt-1 flex flex-col gap-2">
-            <MentionTextarea
-              autoFocus
-              value={v}
-              onValueChange={setV}
+            <RichEditor
+              autofocus
+              doc={c.body_doc}
+              text={c.body}
               people={mentionable}
-              rows={3}
-              maxLength={10000}
-              aria-label={tr('Комментарий')}
-              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              placeholder={tr('Напишите комментарий…')}
+              ariaLabel={tr('Комментарий')}
+              minHeight="min-h-20"
+              onChange={setV}
+              onSubmit={() => {
+                if (!v.text.trim()) return
+                setEditing(false)
+                void run(() => editComment(c.id, v))
+              }}
+              onCancel={() => {
+                setV({ doc: c.body_doc, text: c.body })
+                setEditing(false)
+              }}
             />
             <div className="flex gap-2">
               <Button
                 type="button"
                 size="sm"
-                disabled={!v.trim()}
+                disabled={!v.text.trim()}
                 onClick={() => {
                   setEditing(false)
                   void run(() => editComment(c.id, v))
@@ -1733,7 +1781,7 @@ function CommentRow({
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  setV(c.body)
+                  setV({ doc: c.body_doc, text: c.body })
                   setEditing(false)
                 }}
               >
@@ -1742,7 +1790,7 @@ function CommentRow({
             </div>
           </div>
         ) : (
-          <div className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-card px-3 py-2 text-sm shadow-[0_1px_1px_rgba(9,30,66,0.25),0_0_1px_rgba(9,30,66,0.31)]"><MentionText text={c.body} people={everyone} /></div>
+          <RichView doc={c.body_doc} text={c.body} people={everyone} className="mt-1 rounded-lg bg-card px-3 py-2 shadow-[0_1px_1px_rgba(9,30,66,0.25),0_0_1px_rgba(9,30,66,0.31)]" />
         )}
         {mine && !editing && (
           <div className="mt-1 flex gap-3 text-xs text-muted-foreground">

@@ -27,6 +27,7 @@ import {
   workflowQuery,
   type StatusCategory,
   type TaskRow,
+  taskPlacePaths,
 } from '@/features/tasks/api'
 import { DisciplineBadge } from '@/features/tasks/status-badge'
 import { SubtaskChips } from '@/features/tasks/subtask-chips'
@@ -266,7 +267,10 @@ function CardBody({ task }: { task: TaskRow }) {
           <DisciplineBadge code={task.discipline.code} name={task.discipline.name} color={task.discipline.color} />
         )}
         {task.location_path && (
-          <span className="ident rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{task.location_path}</span>
+          <span className="ident rounded bg-muted px-1.5 py-0.5 text-muted-foreground" title={taskPlacePaths(task).join('\n')}>
+            {task.location_path}
+            {(task.places?.length ?? 0) > 1 && ` +${task.places!.length - 1}`}
+          </span>
         )}
         <SubtaskChips task={task} />
       </div>

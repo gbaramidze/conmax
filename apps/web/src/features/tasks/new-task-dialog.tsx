@@ -11,10 +11,10 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAuth } from '@/features/auth/auth-provider'
 import { disciplinesQuery, flattenDisciplines } from '@/features/disciplines/api'
-import { LocationSelect } from '@/features/locations/location-select'
+import { LocationTreeSelect } from '@/features/locations/location-tree-select'
 import { projectMembersQuery } from '@/features/projects/api'
 import { memberOptions } from '@/features/projects/member-options'
-import { createTask, PRIORITY_LABELS, TASK_TYPE_LABELS, updateTask, type Priority } from '@/features/tasks/api'
+import { createTask, PRIORITY_LABELS, setTaskLocations, TASK_TYPE_LABELS, updateTask, type Priority } from '@/features/tasks/api'
 import { DescriptionInput } from '@/features/tasks/description-editor'
 import { tr } from '@/lib/tr'
 
@@ -94,11 +94,12 @@ export function NewTaskDialog({ projectId, canAssign, onClose, defaultDiscipline
   const [start, setStart] = useState('')
   const [due, setDue] = useState(defaultDue ?? '')
   const [discipline, setDiscipline] = useState(defaultDiscipline ?? NONE)
-  const [location, setLocation] = useState<string | null>(defaultLocation ?? null)
+  // несколько мест: первое — главное
+  const [locations, setLocations] = useState<string[]>(defaultLocation ? [defaultLocation] : [])
   const [another, setAnother] = useState(false)
   const [triedSubmit, setTriedSubmit] = useState(false)
 
-  const needsLocation = type === 'punch' && !location
+  const needsLocation = type === 'punch' && locations.length === 0
   const datesBad = !!start && !!due && due < start
   const meIsMember = !!me && (members ?? []).some((m) => m.user?.id === me)
   const assigneeOptions = useMemo(() => memberOptions(members, me), [members, me])
@@ -112,7 +113,7 @@ export function NewTaskDialog({ projectId, canAssign, onClose, defaultDiscipline
         assigneeId: assignee === NONE ? null : assignee,
         dueDate: due || null,
         disciplineId: discipline === NONE ? null : discipline,
-        locationId: location,
+        locationId: locations[0] ?? null,
       })
       // описание, приоритет и начало create_task не принимает — дописываем сразу после создания
       const extra: Parameters<typeof updateTask>[1] = {}
@@ -124,6 +125,13 @@ export function NewTaskDialog({ projectId, canAssign, onClose, defaultDiscipline
           await updateTask(created.id, extra)
         } catch {
           toast.warning(tr('Задача создана, но описание и приоритет не сохранились. Откройте задачу и заполните их.'))
+        }
+      }
+      if (locations.length > 1) {
+        try {
+          await setTaskLocations(created.id, locations)
+        } catch {
+          toast.warning(tr('Задача создана только с первым местом. Откройте её и добавьте остальные места.'))
         }
       }
       return created
@@ -247,13 +255,16 @@ export function NewTaskDialog({ projectId, canAssign, onClose, defaultDiscipline
             </Field>
 
             <Field label={tr('Локация')} required={type === 'punch'}>
-              <LocationSelect
+              <LocationTreeSelect
                 projectId={projectId}
-                value={location}
-                onChange={setLocation}
+                multiple
+                values={locations}
+                onValuesChange={setLocations}
+                ariaLabel={tr('Локация')}
                 className={`w-full ${triedSubmit && needsLocation ? 'border-destructive' : ''}`}
                 noneLabel={type === 'punch' ? tr('Выберите локацию') : tr('Без локации')}
               />
+              <p className="text-xs text-muted-foreground">{tr('Можно отметить несколько мест: помещения или этажи целиком.')}</p>
               {triedSubmit && needsLocation && <p className="text-sm text-destructive">{tr('У замечания должна быть локация — выберите её.')}</p>}
             </Field>
 

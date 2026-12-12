@@ -24,11 +24,12 @@ export const locationTasksQuery = (projectId: string, path: string) => ({
   queryFn: async () => {
     const { data, error } = await supabase
       .from('tasks')
-      .select('id, key, title, priority, description, due_date, assignee_id, status:workflow_statuses!status_id(name), assignee:users!assignee_id(full_name)')
+      .select('id, key, title, priority, description, due_date, assignee_id, status:workflow_statuses!status_id(name), assignee:users!assignee_id(full_name), place_filter:task_locations!inner(location_path)')
       .eq('project_id', projectId)
       .is('deleted_at', null)
       .not('status_category', 'in', '(done,cancelled)')
-      .or(`location_path.eq.${path},location_path.like.${path}.*`)
+      // задача на нескольких местах видна у каждого из них
+      .or(`location_path.eq.${path},location_path.like.${path}.*`, { referencedTable: 'place_filter' })
       .order('due_date', { ascending: true, nullsFirst: false })
       .limit(200)
     if (error) throw error

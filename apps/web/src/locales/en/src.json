@@ -7701,5 +7701,14 @@
  "(вы)": "(you)",
  "Свернуть {{name}}": "Collapse {{name}}",
  "Раскрыть {{name}}": "Expand {{name}}",
- "В проекте пока нет мест.": "This project has no places yet."
+ "В проекте пока нет мест.": "This project has no places yet.",
+ "Выберите места": "Choose places",
+ "Отмечено внутри: {{n}}": "Selected inside: {{n}}",
+ "Задача создана только с первым местом. Откройте её и добавьте остальные места.": "The task was created with the first place only. Open it and add the other places.",
+ "Можно отметить несколько мест: помещения или этажи целиком.": "You can mark several places: rooms or whole floors.",
+ "Добавьте более подробное описание… @ — упомянуть коллегу": "Add a more detailed description… @ to mention a colleague",
+ "Предыдущий файл": "Previous file",
+ "Следующий файл": "Next file",
+ "Не удалось открыть файл. Попробуйте ещё раз или скачайте его.": "Could not open the file. Try again or download it.",
+ "Браузер не умеет воспроизводить этот файл. Скачайте его.": "The browser cannot play this file. Download it instead."
 }

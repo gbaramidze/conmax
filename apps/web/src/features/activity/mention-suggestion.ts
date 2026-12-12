@@ -58,7 +58,7 @@ export function createMentionSuggestion(getUsers: () => MentionUser[]): Omit<Sug
           el = document.createElement('div')
           el.role = 'listbox'
           el.ariaLabel = tr('Кого упомянуть')
-          el.className = 'fixed z-50 w-60 rounded-md border bg-popover p-1 text-popover-foreground shadow-md'
+          el.className = 'mention-suggest pointer-events-auto fixed z-50 w-60 rounded-md border bg-popover p-1 text-popover-foreground shadow-md'
           document.body.append(el)
           items = props.items
           selected = 0

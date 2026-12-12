@@ -147,7 +147,9 @@ const TASK_COLUMNS =
   'id, key, number, type, title, description, workflow_id, status_id, status_category, priority, due_date, planned_start, need_by_date, estimate_hours, spent_hours, reporter_id, assignee_id, organization_id, discipline_id, location_id, location_path, tags, visibility, blocked_reason_code, blocked_comment, version, created_at, updated_at, ' +
   'status:workflow_statuses!status_id(id, name, category), ' +
   'assignee:users!assignee_id(id, full_name), reporter:users!reporter_id(id, full_name), organization:organizations(id, name), ' +
-  'discipline:disciplines(id, code, name, color), parent_id'
+  'discipline:disciplines(id, code, name, color), parent_id, ' +
+  // все места задачи (главное — первое); задача может быть на нескольких помещениях или этажах
+  'places:task_locations(location_id, location_path, sort)'
 
 /** Параметры списка задач по умолчанию — для ссылок из других разделов. */
 export const DEFAULT_TASK_SEARCH = {
@@ -172,7 +174,13 @@ export const tasksQuery = (projectId: string, params: TaskListParams, userId: st
   queryOptions({
     queryKey: ['tasks', projectId, params, userId],
     queryFn: async () => {
-      let q = supabase.from('tasks').select(TASK_COLUMNS).eq('project_id', projectId).is('deleted_at', null)
+      const byPlace = params.location !== 'any' && params.location !== 'none' && /^[A-Z0-9_.]+$/.test(params.location)
+      // по месту ищем среди всех мест задачи: !inner оставляет задачи, у которых хоть одно место в выбранном поддереве
+      let q = supabase
+        .from('tasks')
+        .select(byPlace ? `${TASK_COLUMNS}, place_filter:task_locations!inner(location_path)` : TASK_COLUMNS)
+        .eq('project_id', projectId)
+        .is('deleted_at', null)
       const open = '(done,cancelled)'
       if (params.discipline !== 'any') {
         // выбранные направления + все их поднаправления; 'none' — задачи без направления
@@ -183,9 +191,9 @@ export const tasksQuery = (projectId: string, params: TaskListParams, userId: st
         else q = q.in('discipline_id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000'])
       }
       if (params.location === 'none') q = q.is('location_id', null)
-      else if (params.location !== 'any' && /^[A-Z0-9_.]+$/.test(params.location)) {
+      else if (byPlace) {
         // поддерево: сам узел или любой вложенный (путь содержит только [A-Z0-9_.], значит, безопасен для or-фильтра)
-        q = q.or(`location_path.eq.${params.location},location_path.like.${params.location}.*`)
+        q = q.or(`location_path.eq.${params.location},location_path.like.${params.location}.*`, { referencedTable: 'place_filter' })
       }
       if (params.tag) q = q.contains('tags', [params.tag])
 
@@ -468,6 +476,34 @@ interface BaseTaskRow {
   number: number
   location_id: string | null
   location_path: string | null
+  /** Все места задачи, главное (location_id) — с sort = 0 */
+  places?: TaskPlace[]
+}
+
+export interface TaskPlace {
+  location_id: string
+  location_path: string
+  sort: number
+}
+
+/** Места задачи по порядку: главное первым. Для старых строк без списка — одно главное место. */
+export function taskPlaceIds(t: Pick<TaskRow, 'location_id' | 'places'>): string[] {
+  const list = [...(t.places ?? [])].sort((a, b) => a.sort - b.sort).map((p) => p.location_id)
+  if (list.length) return list
+  return t.location_id ? [t.location_id] : []
+}
+
+/** Пути всех мест задачи по порядку (главное первым). */
+export function taskPlacePaths(t: Pick<TaskRow, 'location_path' | 'places'>): string[] {
+  const list = [...(t.places ?? [])].sort((a, b) => a.sort - b.sort).map((p) => p.location_path)
+  if (list.length) return list
+  return t.location_path ? [t.location_path] : []
+}
+
+/** Все места задачи целиком (первое станет главным). Пустой список снимает место. */
+export async function setTaskLocations(taskId: string, locationIds: string[]): Promise<void> {
+  const { error } = await supabase.rpc('set_task_locations', { p_task: taskId, p_locations: locationIds })
+  if (error) throw error
 }
 
 /** Статусы и переходы workflow по умолчанию (небольшой справочник — грузим целиком). */

@@ -67,6 +67,7 @@ import {
   type TaskRow,
   type TaskSort,
   type TaskSummary,
+  taskPlacePaths,
 } from '@/features/tasks/api'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
@@ -248,7 +249,7 @@ function TasksPage() {
                 t.reporter?.full_name ?? '',
                 t.organization?.name ?? '',
                 t.discipline ? `${t.discipline.code} ${t.discipline.name}` : '',
-                t.location_path ? locationLabel(t.location_path, locationRows) : '',
+                taskPlacePaths(t).map((p) => locationLabel(p, locationRows)).join('; '),
                 isoToDate(t.planned_start),
                 isoToDate(t.due_date),
                 t.tags.join(', '),

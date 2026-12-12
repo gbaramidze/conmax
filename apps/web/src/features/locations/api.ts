@@ -118,6 +118,11 @@ export function locationLabel(path: string | null | undefined, rows: LocationRow
   return parts.map((_, i) => byPath.get(parts.slice(0, i + 1).join('.')) ?? parts[i]).join(' › ')
 }
 
+/** Последние два уровня места: «Этаж 3 › Кв. 12» — полный путь показывают в подсказке. */
+export function shortLocationLabel(path: string, rows: LocationRow[]): string {
+  return locationLabel(path, rows).split(' › ').slice(-2).join(' › ')
+}
+
 export async function generateBuilding(input: {
   projectId: string
   code: string

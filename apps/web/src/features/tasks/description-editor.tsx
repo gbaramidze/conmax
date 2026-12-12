@@ -2,7 +2,7 @@ import { tr } from '@/lib/tr'
 import Placeholder from '@tiptap/extension-placeholder'
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { Bold, Code, Heading2, Italic, Link2, List, ListOrdered, Pencil, Quote } from 'lucide-react'
+import { Bold, Code, Heading2, Italic, Link2, List, ListOrdered, Pencil, Quote, Strikethrough, Underline } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CommentBody } from '@/features/activity/comment-body'
@@ -150,12 +150,14 @@ function Editing({
   )
 }
 
-function Toolbar({ editor }: { editor: Editor | null }) {
+export function Toolbar({ editor }: { editor: Editor | null }) {
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
       bold: !!e?.isActive('bold'),
       italic: !!e?.isActive('italic'),
+      underline: !!e?.isActive('underline'),
+      strike: !!e?.isActive('strike'),
       h2: !!e?.isActive('heading', { level: 2 }),
       bullet: !!e?.isActive('bulletList'),
       ordered: !!e?.isActive('orderedList'),
@@ -177,6 +179,8 @@ function Toolbar({ editor }: { editor: Editor | null }) {
   const items: { label: string; icon: React.ReactNode; on: boolean; run: () => void }[] = [
     { label: tr('Жирный'), icon: <Bold />, on: active.bold, run: () => editor.chain().focus().toggleBold().run() },
     { label: tr('Курсив'), icon: <Italic />, on: active.italic, run: () => editor.chain().focus().toggleItalic().run() },
+    { label: tr('Подчёркнутый'), icon: <Underline />, on: active.underline, run: () => editor.chain().focus().toggleUnderline().run() },
+    { label: tr('Зачёркнутый'), icon: <Strikethrough />, on: active.strike, run: () => editor.chain().focus().toggleStrike().run() },
     { label: tr('Заголовок'), icon: <Heading2 />, on: active.h2, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
     { label: tr('Маркированный список'), icon: <List />, on: active.bullet, run: () => editor.chain().focus().toggleBulletList().run() },
     { label: tr('Нумерованный список'), icon: <ListOrdered />, on: active.ordered, run: () => editor.chain().focus().toggleOrderedList().run() },

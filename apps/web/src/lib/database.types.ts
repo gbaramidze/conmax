@@ -426,13 +426,13 @@ isOneToOne: false
                   ]
                 },"board_cards": {
                   Row: {
-                    "archived_at": string | null,"board_id": string,"completed": boolean,"cover": string | null,"cover_attachment_id": string | null,"created_at": string,"created_by": string | null,"description": string,"due_at": string | null,"due_done": boolean,"has_description": boolean | null,"id": string,"list_id": string,"position": number,"start_date": string | null,"tenant_id": string,"title": string,"updated_at": string,"visibility": string
+                    "archived_at": string | null,"board_id": string,"completed": boolean,"cover": string | null,"cover_attachment_id": string | null,"created_at": string,"created_by": string | null,"description": string,"description_doc": Json | null,"due_at": string | null,"due_done": boolean,"has_description": boolean | null,"id": string,"list_id": string,"position": number,"start_date": string | null,"tenant_id": string,"title": string,"updated_at": string,"visibility": string
                   }
                   Insert: {
-                    "archived_at"?: string | null,"board_id": string,"completed"?: boolean,"cover"?: string | null,"cover_attachment_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"due_at"?: string | null,"due_done"?: boolean,"has_description"?: never,"id"?: string,"list_id": string,"position"?: number,"start_date"?: string | null,"tenant_id"?: string,"title": string,"updated_at"?: string,"visibility"?: string
+                    "archived_at"?: string | null,"board_id": string,"completed"?: boolean,"cover"?: string | null,"cover_attachment_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"description_doc"?: Json | null,"due_at"?: string | null,"due_done"?: boolean,"has_description"?: never,"id"?: string,"list_id": string,"position"?: number,"start_date"?: string | null,"tenant_id"?: string,"title": string,"updated_at"?: string,"visibility"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"board_id"?: string,"completed"?: boolean,"cover"?: string | null,"cover_attachment_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"due_at"?: string | null,"due_done"?: boolean,"has_description"?: never,"id"?: string,"list_id"?: string,"position"?: number,"start_date"?: string | null,"tenant_id"?: string,"title"?: string,"updated_at"?: string,"visibility"?: string
+                    "archived_at"?: string | null,"board_id"?: string,"completed"?: boolean,"cover"?: string | null,"cover_attachment_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"description_doc"?: Json | null,"due_at"?: string | null,"due_done"?: boolean,"has_description"?: never,"id"?: string,"list_id"?: string,"position"?: number,"start_date"?: string | null,"tenant_id"?: string,"title"?: string,"updated_at"?: string,"visibility"?: string
                   }
                   Relationships: [
                     {
@@ -531,13 +531,13 @@ isOneToOne: false
                   ]
                 },"board_comments": {
                   Row: {
-                    "attachment_id": string | null,"author_id": string | null,"board_id": string,"body": string,"card_id": string,"created_at": string,"edited_at": string | null,"id": string,"is_system": boolean,"tenant_id": string
+                    "attachment_id": string | null,"author_id": string | null,"board_id": string,"body": string,"body_doc": Json | null,"card_id": string,"created_at": string,"edited_at": string | null,"id": string,"is_system": boolean,"tenant_id": string
                   }
                   Insert: {
-                    "attachment_id"?: string | null,"author_id"?: string | null,"board_id": string,"body": string,"card_id": string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"is_system"?: boolean,"tenant_id"?: string
+                    "attachment_id"?: string | null,"author_id"?: string | null,"board_id": string,"body": string,"body_doc"?: Json | null,"card_id": string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"is_system"?: boolean,"tenant_id"?: string
                   }
                   Update: {
-                    "attachment_id"?: string | null,"author_id"?: string | null,"board_id"?: string,"body"?: string,"card_id"?: string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"is_system"?: boolean,"tenant_id"?: string
+                    "attachment_id"?: string | null,"author_id"?: string | null,"board_id"?: string,"body"?: string,"body_doc"?: Json | null,"card_id"?: string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"is_system"?: boolean,"tenant_id"?: string
                   }
                   Relationships: [
                     {
@@ -5649,6 +5649,31 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"task_locations": {
+                  Row: {
+                    "created_at": string,"location_id": string,"location_path": string,"project_id": string,"sort": number,"task_id": string,"tenant_id": string
+                  }
+                  Insert: {
+                    "created_at"?: string,"location_id": string,"location_path": string,"project_id": string,"sort"?: number,"task_id": string,"tenant_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"location_id"?: string,"location_path"?: string,"project_id"?: string,"sort"?: number,"task_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "task_locations_location_id_fkey"
+      columns: ["location_id"]
+isOneToOne: false
+      referencedRelation: "locations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "task_locations_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"task_pins": {
                   Row: {
                     "created_at": string,"created_by": string | null,"doc_no": number,"document_id": string,"id": string,"page": number,"project_id": string,"task_id": string,"tenant_id": string,"updated_at": string,"version_id": string | null,"x": number,"x2": number | null,"y": number,"y2": number | null
@@ -7464,6 +7489,9 @@ isOneToOne: false
                            },
 "set_project_modules":
 { Args: { "p_modules": (string)[],"p_project": string }; Returns: (string)[]
+                           },
+"set_task_locations":
+{ Args: { "p_locations": (string)[],"p_task": string }; Returns: undefined
                            },
 "set_user_blocked":
 { Args: { "p_blocked": boolean,"p_user": string }; Returns: string

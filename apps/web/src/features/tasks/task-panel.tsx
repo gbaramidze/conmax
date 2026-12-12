@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ActivityFeed } from '@/features/activity/activity-feed'
 import { useAuth } from '@/features/auth/auth-provider'
-import { locationLabel, locationsQuery } from '@/features/locations/api'
+import { locationLabel, locationsQuery, shortLocationLabel } from '@/features/locations/api'
 import { LocationTreeSelect } from '@/features/locations/location-tree-select'
 import { WatchButton } from '@/features/notifications/watch-button'
 import { UserAvatar } from '@/features/profile/avatar'
@@ -28,7 +28,9 @@ import {
   PRIORITY_LABELS,
   projectTagsQuery,
   reasonCodesQuery,
+  setTaskLocations,
   TASK_TYPE_LABELS,
+  taskPlaceIds,
   updateTask,
   type Priority,
   type TaskPatch,
@@ -97,6 +99,24 @@ export function TaskPanel({ task, projectId, layout = 'sheet' }: { task: TaskRow
           : tr('Не удалось сохранить. Попробуйте ещё раз.'),
       ),
   })
+
+  // места задачи целиком (их может быть несколько; первое — главное)
+  const placeIds = taskPlaceIds(task)
+  const savePlaces = useMutation({
+    mutationFn: (ids: string[]) => setTaskLocations(task.id, ids),
+    onSuccess: refresh,
+    onError: (e) =>
+      toast.error(
+        (e as { code?: string }).code === '42501'
+          ? tr('У вас нет права на это изменение.')
+          : (e as { message?: string }).message?.includes('location_required')
+            ? tr('У замечания должно быть место.')
+            : tr('Не удалось сохранить. Попробуйте ещё раз.'),
+      ),
+  })
+  const placePaths = placeIds
+    .map((id) => (locationRows ?? []).find((l) => l.id === id)?.path ?? (id === task.location_id ? task.location_path : null))
+    .filter((x): x is string => !!x)
 
   const navigate = useNavigate()
   const canDelete = permissions.includes('task.delete')
@@ -342,19 +362,35 @@ export function TaskPanel({ task, projectId, layout = 'sheet' }: { task: TaskRow
               <LocationTreeSelect
                 projectId={projectId}
                 title={tr('Место')}
-                value={task.location_id}
-                noneLabel={task.type === 'punch' ? undefined : tr('Без места')} // у замечания место обязательно
+                multiple
+                values={placeIds}
                 disabled={!canEdit}
-                onChange={(next) => {
-                  if (next === null && task.type === 'punch') return void toast.error(tr('У замечания должно быть место.'))
-                  if (next !== task.location_id) patch.mutate({ location_id: next })
+                onValuesChange={(ids) => {
+                  // у замечания место обязательно
+                  if (ids.length === 0 && task.type === 'punch') return void toast.error(tr('У замечания должно быть место.'))
+                  savePlaces.mutate(ids)
                 }}
                 trigger={
-                  <button type="button" className={fieldBtn} disabled={!canEdit} title={task.location_path ? locationLabel(task.location_path, locationRows ?? []) : undefined}>
-                    <span className={cn('min-w-0 flex-1 truncate', !task.location_path && 'text-muted-foreground')}>
-                      {task.location_path ? locationLabel(task.location_path, locationRows ?? []) : canEdit ? tr('Выбрать…') : '—'}
-                    </span>
-                    {canEdit && <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+                  <button
+                    type="button"
+                    className={cn(fieldBtn, placePaths.length > 1 && 'h-auto items-start py-1.5')}
+                    disabled={!canEdit}
+                    title={placePaths.map((p) => locationLabel(p, locationRows ?? [])).join('\n') || undefined}
+                  >
+                    {placePaths.length > 1 ? (
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        {placePaths.map((p) => (
+                          <span key={p} className="truncate">
+                            {shortLocationLabel(p, locationRows ?? [])}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className={cn('min-w-0 flex-1 truncate', !placePaths.length && 'text-muted-foreground')}>
+                        {placePaths.length ? locationLabel(placePaths[0], locationRows ?? []) : canEdit ? tr('Выбрать…') : '—'}
+                      </span>
+                    )}
+                    {canEdit && <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground', placePaths.length > 1 && 'mt-1')} aria-hidden />}
                   </button>
                 }
               />
