@@ -130,6 +130,7 @@ import {
 import { MailBody } from '@/features/mail/mail-body'
 import { PersonCard, useKnownPerson } from '@/features/mail/person-card'
 import { Composer, SignatureDialog, type ComposeRequest } from '@/features/mail/composer'
+import { parseMailto } from '@/features/mail/mailto'
 
 export const Route = createFileRoute('/_app/mail')({
   validateSearch: z.object({
@@ -139,6 +140,8 @@ export const Route = createFileRoute('/_app/mail')({
     f: z.enum(MAIL_FILTERS).optional().catch(undefined),
     // Написать письмо этому адресату (из карточки человека)
     to: z.string().email().optional().catch(undefined),
+    // Ссылка mailto: из любого места приложения — новое письмо с адресатами, темой и текстом из неё
+    mailto: z.string().optional().catch(undefined),
     // Возврат из Microsoft после входа
     code: z.string().optional().catch(undefined),
     state: z.string().optional().catch(undefined),
@@ -271,7 +274,7 @@ type Go = (next: { folder?: string; m?: string; q?: string; f?: MailFilter }) =>
 
 function Mailbox({ account }: { account: MailAccount }) {
   const { email, display_name: name } = account
-  const { folder: folderParam, m, q, f, to: writeTo } = Route.useSearch()
+  const { folder: folderParam, m, q, f, to: writeTo, mailto } = Route.useSearch()
   const navigate = Route.useNavigate()
   const queryClient = useQueryClient()
   const folders = useQuery(mailFoldersQuery)
@@ -285,14 +288,14 @@ function Mailbox({ account }: { account: MailAccount }) {
   const [compose, setCompose] = useState<ComposeRequest | null>(null)
   const [signatureOpen, setSignatureOpen] = useState(false)
   const canSend = accountCanSend(account)
-  const openCompose = (mode: ComposeMode, source?: MailMessage, to?: MailAddress, files?: File[]) => {
+  const openCompose = (mode: ComposeMode, source?: MailMessage, to?: MailAddress, files?: File[], prefill?: ComposeRequest['prefill']) => {
     if (!canSend) {
       toast.error(mailErrorText(new MailError('send_not_granted')), {
         action: { label: tr('Переподключить'), onClick: () => void mailReconnect().catch((e) => toast.error(mailErrorText(e))) },
       })
       return
     }
-    setCompose({ mode, source, to, files, n: Date.now() })
+    setCompose({ mode, source, to, files, prefill, n: Date.now() })
   }
 
   // /mail?to=адрес — сразу открыть новое письмо этому адресату (из карточки человека)
@@ -304,6 +307,20 @@ function Mailbox({ account }: { account: MailAccount }) {
     void navigate({ to: '/mail', search: { folder: folderParam, m, q, f }, replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [writeTo])
+
+  // /mail?mailto=ссылка — новое письмо по ссылке mailto: (кому, копия, скрытая копия, тема, текст)
+  const handledMailto = useRef<string | null>(null)
+  useEffect(() => {
+    if (!mailto || handledMailto.current === mailto) return
+    handledMailto.current = mailto
+    const p = parseMailto(mailto)
+    if (p) {
+      const addr = (list: string[]) => list.map((address) => ({ name: '', address }))
+      openCompose('new', undefined, undefined, undefined, { to: addr(p.to), cc: addr(p.cc), bcc: addr(p.bcc), subject: p.subject, body: p.body })
+    }
+    void navigate({ to: '/mail', search: { folder: folderParam, m, q, f }, replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mailto])
 
   const go: Go = (next) =>
     void navigate({ to: '/mail', search: { folder: next.folder ?? folder, m: next.m, q: next.q, f: next.f === 'all' ? undefined : next.f } })

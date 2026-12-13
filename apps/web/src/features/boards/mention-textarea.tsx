@@ -147,7 +147,12 @@ export function MentionText({ text, people }: { text: string; people: BoardPerso
   if (!re || !text.includes('@')) return text
   return text.split(re).map((part, i) =>
     i % 2 === 1 ? (
-      <span key={i} className="rounded bg-primary/15 px-0.5 font-medium text-primary">
+      // data-person-id — по нему MentionHover покажет карточку человека при наведении
+      <span
+        key={i}
+        data-person-id={people.find((p) => p.full_name.trim() === part.slice(1))?.id}
+        className="cursor-pointer rounded bg-primary/15 px-0.5 font-medium text-primary"
+      >
         {part}
       </span>
     ) : (

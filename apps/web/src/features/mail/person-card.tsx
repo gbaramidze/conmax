@@ -57,7 +57,26 @@ function CardBody({ person }: { person: MailAddress }) {
   const { data: people, isPending } = useQuery(peopleDirectoryQuery)
   const address = person.address.toLowerCase()
   const known: DirectoryPerson | undefined = address ? people?.find((p) => p.email?.toLowerCase() === address) : undefined
-  const name = known?.full_name || person.name || person.address
+  return <PersonDetails known={known} name={person.name} address={person.address} isPending={isPending} />
+}
+
+/**
+ * Содержимое карточки человека: аватар, должность, организация, почта, телефон, «Написать в чат» и «Профиль».
+ * known — человек из справочника CONMAX; без него показываем то, что известно (имя, адрес).
+ */
+export function PersonDetails({
+  known,
+  name: givenName,
+  address: givenAddress,
+  isPending,
+}: {
+  known: DirectoryPerson | undefined
+  name?: string | null
+  address?: string | null
+  isPending: boolean
+}) {
+  const person = { address: known?.email || givenAddress || '' }
+  const name = known?.full_name || givenName || person.address
   const subtitle = [known?.job_title, known?.organization_name].filter(Boolean).join(' · ')
   const [copied, setCopied] = useState(false)
 
@@ -111,7 +130,7 @@ function CardBody({ person }: { person: MailAddress }) {
             </a>
           </li>
         )}
-        {!known && !isPending && (
+        {!known && !isPending && person.address && (
           <li className="flex items-center gap-2 text-muted-foreground">
             <Building2 className="size-4 shrink-0" aria-hidden />
             {tr('Нет в CONMAX — внешний адрес')}
@@ -119,7 +138,7 @@ function CardBody({ person }: { person: MailAddress }) {
         )}
       </ul>
 
-      <div className="flex gap-2 border-t pt-3">
+      {(known || person.address) && <div className="flex gap-2 border-t pt-3">
         {known ? (
           <>
             <Link
@@ -140,7 +159,7 @@ function CardBody({ person }: { person: MailAddress }) {
             </Link>
           </>
         ) : (
-          <Link
+          person.address && <Link
             to="/mail"
             search={{ to: person.address }}
             className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md bg-mail px-3 text-[13px] font-semibold text-mail-foreground outline-none hover:bg-mail/90 focus-visible:ring-2 focus-visible:ring-ring"
@@ -149,7 +168,7 @@ function CardBody({ person }: { person: MailAddress }) {
             {tr('Написать письмо')}
           </Link>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

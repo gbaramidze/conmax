@@ -14,6 +14,7 @@ import { useAppBadge } from '@/features/notifications/app-badge'
 import { useNotificationsRealtime } from '@/features/notifications/bell'
 import { InstallBanner } from '@/features/pwa/install-banner'
 import { CommandPalette } from '@/features/search/command-palette'
+import { useMailtoLinks } from '@/features/mail/mailto'
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context }) => {
@@ -40,6 +41,7 @@ function AppLayout() {
   useChatRealtime()
   usePresencePing()
   useAppBadge()
+  useMailtoLinks()
   const sidebarHidden = useSidebarHidden()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   // Доски проекта занимают всю ширину экрана: колонки уходят вправо, как в Trello

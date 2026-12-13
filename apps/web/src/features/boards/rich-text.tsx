@@ -8,7 +8,9 @@ import { EDITOR_CLASS } from '@/features/activity/comment-editor'
 import { createMentionSuggestion, type MentionUser } from '@/features/activity/mention-suggestion'
 import { MentionText } from '@/features/boards/mention-textarea'
 import type { BoardPerson } from '@/features/boards/people'
+import { MentionHover } from '@/features/people/mention-hover'
 import { Toolbar } from '@/features/tasks/description-editor'
+import { openMailto } from '@/features/mail/mailto'
 import { internalPath, openExternal } from '@/lib/open-link'
 import { cn } from '@/lib/utils'
 
@@ -75,7 +77,8 @@ function useOpenLink() {
       router.history.push(inner)
       return
     }
-    if (/^(https?:|mailto:|tel:)/i.test(href)) openExternal(href)
+    if (/^mailto:/i.test(href)) openMailto(href)
+    else if (/^(https?:|tel:)/i.test(href)) openExternal(href)
   }
 }
 
@@ -100,9 +103,11 @@ const viewExtensions = [StarterKit.configure({ link: LINK_OPTIONS }), Mention.co
 export function RichView({ doc, text, people, className }: { doc: unknown; text: string; people: BoardPerson[]; className?: string }) {
   const onClick = useLinkClick()
   return (
-    <div className={cn('break-words text-sm leading-6', className)} onClick={onClick}>
-      {doc && !isEmptyDoc(doc) ? <DocView doc={doc as JSONContent} /> : <div className="whitespace-pre-wrap"><LinkifiedText text={text} people={people} /></div>}
-    </div>
+    <MentionHover className={cn('break-words text-sm leading-6', className)}>
+      <div onClick={onClick}>
+        {doc && !isEmptyDoc(doc) ? <DocView doc={doc as JSONContent} /> : <div className="whitespace-pre-wrap"><LinkifiedText text={text} people={people} /></div>}
+      </div>
+    </MentionHover>
   )
 }
 

@@ -5,6 +5,7 @@ import { ImageOff } from 'lucide-react'
 import { tr } from '@/lib/tr'
 import { mailInlineImagesQuery } from '@/features/mail/api'
 import { Button } from '@/components/ui/button'
+import { openMailto } from '@/features/mail/mailto'
 import { internalPath, openExternal } from '@/lib/open-link'
 
 /**
@@ -111,7 +112,11 @@ function useMailLinkClick() {
     if (!a) return
     const href = a.getAttribute('href') ?? ''
     e.preventDefault()
-    if (/^(mailto|tel):/i.test(href)) {
+    if (/^mailto:/i.test(href)) {
+      openMailto(href)
+      return
+    }
+    if (/^tel:/i.test(href)) {
       // без нового пустого окна: почтовая программа или звонилка откроются поверх
       window.location.href = href
       return

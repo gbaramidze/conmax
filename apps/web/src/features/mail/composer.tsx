@@ -102,6 +102,13 @@ function Toolbar({ editor }: { editor: Editor | null }) {
   )
 }
 
+/** Простой текст (из ссылки mailto:) — HTML для редактора: строка = абзац */
+function textHtml(text: string): string {
+  if (!text) return '<p></p>'
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return text.replace(/\r\n?/g, '\n').split('\n').map((l) => (l ? `<p>${esc(l)}</p>` : '<p></p>')).join('')
+}
+
 function useMailEditor(initial: string, placeholder: string, label: string, minHeight: string) {
   return useEditor({
     extensions: extensions(placeholder),
@@ -284,6 +291,8 @@ export interface ComposeRequest {
   n: number
   /** Сразу приложить файлы (например, подписанный PDF) */
   files?: File[]
+  /** Новое письмо по ссылке mailto: — адресаты, тема и текст */
+  prefill?: { to: MailAddress[]; cc: MailAddress[]; bcc: MailAddress[]; subject: string; body: string }
 }
 
 const prefixed = (subject: string, prefix: 'RE' | 'FW') => {
@@ -294,6 +303,7 @@ const same = (a: MailAddress, b: string) => a.address.toLowerCase() === b.toLowe
 
 function defaults(req: ComposeRequest, me: string) {
   const s = req.source
+  if (req.prefill) return { to: req.prefill.to, cc: req.prefill.cc, subject: req.prefill.subject }
   if (!s || req.mode === 'new') return { to: req.to ? [req.to] : [], cc: [] as MailAddress[], subject: '' }
   if (req.mode === 'forward') return { to: [], cc: [], subject: prefixed(s.subject, 'FW') }
   if (req.mode === 'reply') return { to: [s.from], cc: [], subject: prefixed(s.subject, 'RE') }
@@ -327,9 +337,9 @@ export function Composer({ request, account, onClose, onSent }: { request: Compo
   const start = useMemo(() => defaults(request, account.email), [request, account.email])
   const [to, setTo] = useState<MailAddress[]>(start.to)
   const [cc, setCc] = useState<MailAddress[]>(start.cc)
-  const [bcc, setBcc] = useState<MailAddress[]>([])
+  const [bcc, setBcc] = useState<MailAddress[]>(request.prefill?.bcc ?? [])
   const [showCc, setShowCc] = useState(start.cc.length > 0)
-  const [showBcc, setShowBcc] = useState(false)
+  const [showBcc, setShowBcc] = useState(!!request.prefill?.bcc.length)
   const [subject, setSubject] = useState(start.subject)
   const [files, setFiles] = useState<File[]>(() => request.files ?? [])
   const [sending, setSending] = useState(false)
@@ -339,7 +349,7 @@ export function Composer({ request, account, onClose, onSent }: { request: Compo
   // Подпись: к новому письму — всегда, к ответу и пересылке — если включено. Отдельным блоком под текстом, а не внутри
   // редактора: так её оформление (шрифты, таблицы, логотип) не упрощается. Из этого письма её можно убрать.
   const [withSignature, setWithSignature] = useState(!!account.signature && (request.mode === 'new' || account.signature_on_reply))
-  const editor = useMailEditor('<p></p>', tr('Текст письма…'), tr('Текст письма'), 'min-h-48')
+  const editor = useMailEditor(textHtml(request.prefill?.body ?? ''), tr('Текст письма…'), tr('Текст письма'), 'min-h-48')
 
   // Есть ли что терять: текст изменился против начального (пустая строка + подпись) или прикреплены файлы
   const baseText = useRef<string | null>(null)
