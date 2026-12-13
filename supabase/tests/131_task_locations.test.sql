@@ -18,7 +18,12 @@ select id as prj from public.projects where code = 'ZK7' \gset
 select l.id as r1, l.parent_id as fl from public.locations l where l.project_id = :'prj' and l.kind = 'room' and l.deleted_at is null order by l.path limit 1 \gset
 select id as r2 from public.locations where parent_id = :'fl' and kind = 'room' and deleted_at is null and id <> :'r1' order by path limit 1 \gset
 select id as r3 from public.locations where parent_id = :'fl' and kind = 'room' and deleted_at is null and id not in (:'r1', :'r2') order by path limit 1 \gset
-select l.id as foreign_room from public.locations l join public.projects p on p.id = l.project_id where p.code = 'RTG1' and l.kind = 'room' limit 1 \gset
+-- место чужого проекта создаём сами: в базе CI есть только сид, проекта RTG1 там нет
+-- (компанию места триггер берёт из входа пользователя)
+select set_config('request.jwt.claims', json_build_object('tenant_id', tenant_id)::text, true) from public.projects where code = 'BC2' \gset
+insert into public.locations (project_id, kind, code, name)
+select id, 'building', 'TST131', 'Чужое место' from public.projects where code = 'BC2'
+returning id as foreign_room \gset
 
 select pg_temp.act_as('pm1@demo.test');
 select (public.create_task(:'prj', 'Покраска в трёх номерах', 'task', null, null, 'normal', null, null, :'r1')).id as t \gset

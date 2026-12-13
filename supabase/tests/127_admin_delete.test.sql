@@ -59,6 +59,9 @@ select key as rkey from public.material_requests where id = :'r1' \gset
 insert into public.budget_commitments (tenant_id, project_id, item_id, title, amount, note)
 select :'ten', :'zk7', id, 'Заказ ' || :'rkey', 100, 'По заявке ' || :'rkey' from public.cbs_items where project_id = :'zk7' and deleted_at is null limit 1
 returning id as com \gset
+-- кому уйдут уведомления при подаче, зависит от закупщиков и руководителей в базе; добавляем своё, чтобы проверить удаление
+insert into public.notifications (tenant_id, user_id, project_id, event_type, entity_type, entity_id, priority, category, title)
+values (:'ten', :'pm1', :'zk7', 'assigned', 'material_request', :'r1', 'normal', 'assigned', 'тест');
 select ok(exists (select 1 from public.notifications where entity_type = 'material_request' and entity_id = :'r1'), 'по заявке есть уведомления');
 
 select pg_temp.act_as('pm1@demo.test');
