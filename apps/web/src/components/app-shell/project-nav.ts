@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   CalendarDays,
   ClipboardCheck,
+  ClipboardPen,
   FileDiff,
   FileText,
   Footprints,
@@ -109,6 +110,7 @@ export const NAV_GROUPS: NavGroup[] = [
     module: 'documents',
     items: [
       { id: 'documents', label: 'documents', icon: FileText, to: '/projects/$code/documents', search: {} },
+      { id: 'forms', label: 'forms', icon: ClipboardPen, to: '/projects/$code/forms', search: {} },
       { id: 'plans', label: 'plans', icon: MapPinned, to: '/projects/$code/plans' },
     ],
   },
@@ -177,6 +179,8 @@ const DETAIL_SEGMENTS: Record<string, string> = {
   document: 'documents',
   compare: 'documents',
   plan: 'plans',
+  form: 'forms',
+  'form-setup': 'forms',
   inspection: 'inspections',
 }
 

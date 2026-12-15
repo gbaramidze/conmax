@@ -7,6 +7,7 @@ import {
   CheckCheck,
   ChevronDown,
   ClipboardPaste,
+  ClipboardPen,
   Download,
   ExternalLink,
   FileSpreadsheet,
@@ -183,6 +184,7 @@ function DocumentsPage() {
   const { data: permissions } = useSuspenseQuery(myPermissionsQuery(p.id))
   const { data: folders } = useSuspenseQuery(foldersQuery(p.id))
   const canUpload = permissions.includes('document.upload')
+  const canFillForms = permissions.includes('form.create')
   const canThumbs = permissions.includes('comment.create')
   const canPublish = permissions.includes('document.publish')
   const { session } = useAuth()
@@ -885,6 +887,15 @@ function DocumentsPage() {
                     <FolderUp />
                     {tr('Загрузить папку или файлы')}
                   </DropdownMenuItem>
+                  {canFillForms && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => void navigate({ to: '/projects/$code/forms', params: { code }, search: {} })}>
+                        <ClipboardPen />
+                        {tr('Заполнить форму')}
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
               <CommandSep />
@@ -1322,6 +1333,15 @@ function DocumentsPage() {
                               <FolderUp />
                               {tr('Загрузить папку или файлы')}
                             </ContextMenuItem>
+                            {canFillForms && (
+                              <>
+                                <ContextMenuSeparator />
+                                <ContextMenuItem onSelect={() => void navigate({ to: '/projects/$code/forms', params: { code }, search: {} })}>
+                                  <ClipboardPen />
+                                  {tr('Заполнить форму')}
+                                </ContextMenuItem>
+                              </>
+                            )}
                           </ContextMenuSubContent>
                         </ContextMenuSub>
                       </>

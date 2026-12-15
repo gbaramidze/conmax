@@ -462,5 +462,16 @@
  "м": "m",
  "Подключать ИИ-помощника (Claude)": "Connect an AI assistant (Claude)",
  "Удалять заявки на закупку (например, тестовые) — без возможности восстановить": "Delete purchase requests (e.g. test ones) — cannot be undone",
- "Вам назначили пункт чек-листа «{{p1}}» ({{p2}})": "You were assigned the checklist item \"{{p1}}\" ({{p2}})"
+ "Вам назначили пункт чек-листа «{{p1}}» ({{p2}})": "You were assigned the checklist item \"{{p1}}\" ({{p2}})",
+ "Видеть формы проекта (Site Instruction и другие)": "View project forms (Site Instruction and others)",
+ "Заполнять и отправлять формы": "Fill in and send forms",
+ "Согласовывать и закрывать формы": "Approve and close forms",
+ "Собирать формы в конструкторе и назначать этажи": "Build forms and assign floors",
+ "Вам направлена форма. Откройте и отметьте, что ознакомились": "A form has been sent to you. Open it and confirm you have read it",
+ "Форма ждёт вашего согласования": "A form is waiting for your approval",
+ "Форма согласована и выдана": "The form is approved and issued",
+ "Форма возвращена на доработку": "The form was returned for changes",
+ "Работа выполнена, проверьте и закройте форму": "The work is done, verify it and close the form",
+ "Работа не принята, форма возвращена в работу": "The work was not accepted, the form was returned to work",
+ "Форма отменена": "The form was cancelled"
 }

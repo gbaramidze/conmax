@@ -2358,6 +2358,295 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"floor_duties": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"discipline_id": string | null,"id": string,"location_ids": (string)[],"note": string,"organization_id": string | null,"project_id": string,"tenant_id": string,"user_id": string | null,"whole_project": boolean
+                  }
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"discipline_id"?: string | null,"id"?: string,"location_ids"?: (string)[],"note"?: string,"organization_id"?: string | null,"project_id": string,"tenant_id": string,"user_id"?: string | null,"whole_project"?: boolean
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"discipline_id"?: string | null,"id"?: string,"location_ids"?: (string)[],"note"?: string,"organization_id"?: string | null,"project_id"?: string,"tenant_id"?: string,"user_id"?: string | null,"whole_project"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "floor_duties_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "floor_duties_discipline_id_fkey"
+      columns: ["discipline_id"]
+isOneToOne: false
+      referencedRelation: "disciplines"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "floor_duties_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "floor_duties_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "floor_duties_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "floor_duties_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"form_events": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"created_at": string,"id": string,"internal": boolean,"note": string,"record_id": string,"tenant_id": string
+                  }
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"id"?: string,"internal"?: boolean,"note"?: string,"record_id": string,"tenant_id": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"id"?: string,"internal"?: boolean,"note"?: string,"record_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "form_events_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_events_record_id_fkey"
+      columns: ["record_id"]
+isOneToOne: false
+      referencedRelation: "form_records"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_events_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"form_files": {
+                  Row: {
+                    "document_id": string | null,"file_id": string,"id": string,"name": string,"position": number,"record_id": string,"tenant_id": string
+                  }
+                  Insert: {
+                    "document_id"?: string | null,"file_id": string,"id"?: string,"name": string,"position"?: number,"record_id": string,"tenant_id": string
+                  }
+                  Update: {
+                    "document_id"?: string | null,"file_id"?: string,"id"?: string,"name"?: string,"position"?: number,"record_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "form_files_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_files_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents_overview"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_files_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: false
+      referencedRelation: "documents_overview"
+      referencedColumns: ["thumb_file_id"]
+    },{
+      foreignKeyName: "form_files_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_files_record_id_fkey"
+      columns: ["record_id"]
+isOneToOne: false
+      referencedRelation: "form_records"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_files_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"form_recipients": {
+                  Row: {
+                    "acked_at": string | null,"id": string,"organization_id": string | null,"record_id": string,"source": string,"tenant_id": string,"user_id": string
+                  }
+                  Insert: {
+                    "acked_at"?: string | null,"id"?: string,"organization_id"?: string | null,"record_id": string,"source": string,"tenant_id": string,"user_id": string
+                  }
+                  Update: {
+                    "acked_at"?: string | null,"id"?: string,"organization_id"?: string | null,"record_id"?: string,"source"?: string,"tenant_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "form_recipients_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_recipients_record_id_fkey"
+      columns: ["record_id"]
+isOneToOne: false
+      referencedRelation: "form_records"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_recipients_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_recipients_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"form_record_orgs": {
+                  Row: {
+                    "organization_id": string,"record_id": string,"tenant_id": string
+                  }
+                  Insert: {
+                    "organization_id": string,"record_id": string,"tenant_id": string
+                  }
+                  Update: {
+                    "organization_id"?: string,"record_id"?: string,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "form_record_orgs_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_record_orgs_record_id_fkey"
+      columns: ["record_id"]
+isOneToOne: false
+      referencedRelation: "form_records"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_record_orgs_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"form_records": {
+                  Row: {
+                    "approved_at": string | null,"approved_by": string | null,"closed_at": string | null,"closed_by": string | null,"created_at": string,"created_by": string,"data": NonNullable<Json>,"discipline_id": string | null,"done_at": string | null,"done_by": string | null,"due_date": string | null,"id": string,"issued_at": string | null,"key": string | null,"location_ids": (string)[],"number": number | null,"priority": string | null,"project_id": string,"schema": NonNullable<Json>,"status": string,"template_id": string,"template_name": string,"tenant_id": string,"title": string,"updated_at": string,"whole_project": boolean
+                  }
+                  Insert: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string,"data"?: NonNullable<Json>,"discipline_id"?: string | null,"done_at"?: string | null,"done_by"?: string | null,"due_date"?: string | null,"id"?: string,"issued_at"?: string | null,"key"?: string | null,"location_ids"?: (string)[],"number"?: number | null,"priority"?: string | null,"project_id": string,"schema": NonNullable<Json>,"status"?: string,"template_id": string,"template_name": string,"tenant_id": string,"title"?: string,"updated_at"?: string,"whole_project"?: boolean
+                  }
+                  Update: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string,"data"?: NonNullable<Json>,"discipline_id"?: string | null,"done_at"?: string | null,"done_by"?: string | null,"due_date"?: string | null,"id"?: string,"issued_at"?: string | null,"key"?: string | null,"location_ids"?: (string)[],"number"?: number | null,"priority"?: string | null,"project_id"?: string,"schema"?: NonNullable<Json>,"status"?: string,"template_id"?: string,"template_name"?: string,"tenant_id"?: string,"title"?: string,"updated_at"?: string,"whole_project"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "form_records_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_records_closed_by_fkey"
+      columns: ["closed_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_records_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_records_discipline_id_fkey"
+      columns: ["discipline_id"]
+isOneToOne: false
+      referencedRelation: "disciplines"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_records_done_by_fkey"
+      columns: ["done_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_records_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_records_template_id_fkey"
+      columns: ["template_id"]
+isOneToOne: false
+      referencedRelation: "form_templates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_records_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"form_templates": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"description": string,"id": string,"name": string,"prefix": string,"project_id": string,"schema": NonNullable<Json>,"status": string,"tenant_id": string,"updated_at": string
+                  }
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"description"?: string,"id"?: string,"name": string,"prefix": string,"project_id": string,"schema": NonNullable<Json>,"status"?: string,"tenant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"description"?: string,"id"?: string,"name"?: string,"prefix"?: string,"project_id"?: string,"schema"?: NonNullable<Json>,"status"?: string,"tenant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "form_templates_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_templates_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_templates_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inspection_items": {
                   Row: {
                     "comment": string,"created_at": string,"id": string,"position": number,"report_id": string,"resolved_at": string | null,"resolved_by": string | null,"scheme_x": number | null,"scheme_y": number | null,"section_id": string,"status": string | null,"task_id": string | null,"tenant_id": string,"updated_at": string
@@ -6916,6 +7205,40 @@ isOneToOne: false
 { Args: { "p_floor": string }; Returns: {
               "area": number,"code": string,"cover_key": string,"ffe_installed": number,"ffe_total": number,"id": string,"name": string,"path": string,"purpose": string,"tasks_open": number,"tasks_overdue": number,"type_id": string,"type_name": string
             }[]
+                           },
+"floor_duty_delete":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"floor_duty_save":
+{ Args: { "p_discipline": string,"p_id": string,"p_locations": (string)[],"p_note"?: string,"p_org": string,"p_project": string,"p_user": string,"p_whole": boolean }; Returns: string
+                           },
+"form_budget_items":
+{ Args: { "p_project": string }; Returns: {
+              "alt_name": string,"code": string,"deleted": boolean,"id": string,"name": string,"parent_id": string,"sort": number,"source_code": string
+            }[]
+                           },
+"form_delete":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"form_save":
+{ Args: { "p_data": Json,"p_files"?: Json,"p_id": string,"p_template": string }; Returns: string
+                           },
+"form_step":
+{ Args: { "p_action": string,"p_checked"?: boolean,"p_id": string,"p_note"?: string }; Returns: undefined
+                           },
+"form_submit":
+{ Args: { "p_id": string }; Returns: string
+                           },
+"form_suggest":
+{ Args: { "p_discipline"?: string,"p_locations": (string)[],"p_project": string,"p_whole": boolean }; Returns: {
+              "organization_id": string,"user_id": string
+            }[]
+                           },
+"form_template_delete":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"form_template_save":
+{ Args: { "p_description": string,"p_id": string,"p_name": string,"p_prefix": string,"p_project": string,"p_schema": Json,"p_status"?: string }; Returns: string
                            },
 "generate_building":
 { Args: { "p_code": string,"p_floor_from"?: number,"p_floor_to"?: number,"p_name": string,"p_project": string,"p_sections"?: number }; Returns: number

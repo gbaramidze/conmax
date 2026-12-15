@@ -1,0 +1,264 @@
+Этажи {{list}}~~Floors {{list}}~~სართულები {{list}}
+Все номера типа «{{name}}»~~All rooms of type “{{name}}”~~ყველა ნომერი ტიპით „{{name}}“
+Выдано~~Issued~~გაცემულია
+Выполнено, проверить~~Done, to verify~~შესრულდა, შესამოწმებელია
+Закрыто~~Closed~~დახურულია
+Заполните обязательные поля.~~Fill in the required fields.~~შეავსეთ სავალდებულო ველები.
+Подтвердите, что работа проверена.~~Confirm that the work has been verified.~~დაადასტურეთ, რომ სამუშაო შემოწმებულია.
+Этот шаг вам недоступен.~~This step is not available to you.~~ეს ნაბიჯი თქვენთვის მიუწვდომელია.
+Форма уже изменилась. Обновите страницу.~~The form has changed. Refresh the page.~~ფორმა უკვე შეიცვალა. განაახლეთ გვერდი.
+Форма уже отправлена. Обновите страницу.~~The form has already been sent. Refresh the page.~~ფორმა უკვე გაგზავნილია. განაახლეთ გვერდი.
+Приставка номера — от 1 до 8 заглавных латинских букв и цифр, первая — буква.~~The number prefix is 1 to 8 capital Latin letters and digits, starting with a letter.~~ნომრის პრეფიქსი — 1-დან 8-მდე დიდი ლათინური ასო და ციფრი, პირველი — ასო.
+Такая приставка уже есть у другой формы проекта.~~Another form in this project already uses this prefix.~~ასეთი პრეფიქსი პროექტის სხვა ფორმას უკვე აქვს.
+Приставку нельзя сменить: по ней уже выданы номера.~~The prefix cannot be changed: numbers have already been issued with it.~~პრეფიქსის შეცვლა არ შეიძლება: მასზე ნომრები უკვე გაცემულია.
+В форме должен быть блок «Тема».~~The form must have a “Subject” block.~~ფორმაში უნდა იყოს ბლოკი „თემა“.
+Добавьте варианты ответа в поля со списком.~~Add answer options to the list fields.~~დაამატეთ პასუხის ვარიანტები სიის ველებში.
+Добавьте столбцы в таблицу.~~Add columns to the table.~~დაამატეთ სვეტები ცხრილში.
+Назовите форму.~~Name the form.~~დაარქვით ფორმას სახელი.
+По форме уже есть записи. Её можно убрать в архив.~~This form already has records. You can archive it instead.~~ამ ფორმით ჩანაწერები უკვე არსებობს. შეგიძლიათ არქივში გადაიტანოთ.
+У каждого блока должно быть название.~~Every block needs a name.~~ყველა ბლოკს უნდა ჰქონდეს სახელი.
+Не удалось сохранить. Проверьте связь и повторите.~~Could not save. Check your connection and try again.~~შენახვა ვერ მოხერხდა. შეამოწმეთ კავშირი და სცადეთ ხელახლა.
+в проекте никого нет~~no one in the project~~პროექტში არავინაა
+Убрать: {{name}}~~Remove: {{name}}~~მოხსნა: {{name}}
+Перетащить: {{name}}~~Drag: {{name}}~~გადათრევა: {{name}}
+Подсказка под полем (необязательно)~~Hint below the field (optional)~~მინიშნება ველის ქვეშ (არასავალდებულო)
+Варианты ответа~~Answer options~~პასუხის ვარიანტები
+Добавить вариант~~Add option~~ვარიანტის დამატება
+Вариант~~Option~~ვარიანტი
+Столбцы~~Columns~~სვეტები
+Добавить столбец~~Add column~~სვეტის დამატება
+Столбец~~Column~~სვეტი
+Обязательное~~Required~~სავალდებულო
+В половину ширины~~Half width~~ნახევარ სიგანეზე
+Убрать блок~~Remove block~~ბლოკის მოხსნა
+Форма сохранена, её можно заполнять~~Form saved and ready to fill in~~ფორმა შენახულია, მისი შევსება შეიძლება
+Черновик формы сохранён~~Form draft saved~~ფორმის მონახაზი შენახულია
+Есть блок или вариант без названия.~~A block or an option has no name.~~არის ბლოკი ან ვარიანტი სახელის გარეშე.
+Отметьте, при каких ответах нужно согласование.~~Tick the answers that require approval.~~მონიშნეთ, რომელ პასუხებზეა საჭირო შეთანხმება.
+Добавить блок~~Add block~~ბლოკის დამატება
+Готовые блоки~~Ready-made blocks~~მზა ბლოკები
+Простые поля~~Simple fields~~მარტივი ველები
+Настройка форм~~Form setup~~ფორმების მართვა
+Новая форма~~New form~~ახალი ფორმა
+Настройка~~Setup~~მორგება
+Название и номер~~Name and number~~სახელი და ნომერი
+Название формы~~Form name~~ფორმის სახელი
+Для чего она (необязательно)~~What it is for (optional)~~რისთვისაა (არასავალდებულო)
+Приставка номера~~Number prefix~~ნომრის პრეფიქსი
+номера будут {{a}}, {{b}}…~~numbers will be {{a}}, {{b}}…~~ნომრები იქნება {{a}}, {{b}}…
+Блоки формы~~Form blocks~~ფორმის ბლოკები
+Нажмите на блок, чтобы настроить его. Порядок меняется перетаскиванием за точки слева.~~Click a block to set it up. Drag the dots on the left to change the order.~~დააჭირეთ ბლოკს მის მოსარგებად. თანმიმდევრობა იცვლება მარცხენა წერტილებით გადათრევით.
+Кто получает всегда~~Who always receives it~~ვინ იღებს ყოველთვის
+Этим ролям форма уходит сама. Подрядчиков и отдельных людей выбирает заполняющий в блоке «Получатели».~~The form goes to these roles automatically. Contractors and individual people are chosen in the “Recipients” block.~~ამ როლებს ფორმა ავტომატურად ეგზავნება. კონტრაქტორებსა და ცალკეულ ადამიანებს შემვსები ირჩევს ბლოკში „მიმღებები“.
+Пока форма не согласована, получатели её не видят.~~Recipients cannot see the form until it is approved.~~სანამ ფორმა შეთანხმებული არ არის, მიმღებები მას ვერ ხედავენ.
+Не нужно~~Not needed~~არ არის საჭირო
+Всегда~~Always~~ყოველთვის
+Смотря по ответу~~Depends on an answer~~პასუხის მიხედვით
+Добавьте в форму блок «Один из списка» — согласование будет зависеть от ответа в нём.~~Add a “One from a list” block: approval will depend on its answer.~~დაამატეთ ფორმაში ბლოკი „ერთი სიიდან“ — შეთანხმება მის პასუხზე იქნება დამოკიდებული.
+Поле~~Field~~ველი
+Согласовывать, если в поле «{{name}}» выбрано:~~Require approval if “{{name}}” is:~~შეთანხმება საჭიროა, თუ ველში „{{name}}“ არჩეულია:
+Кто согласует. Если никого не отметить — все, у кого есть право «Согласовывать и закрывать формы».~~Who approves. If no one is ticked: everyone with the “Approve and close forms” permission.~~ვინ ათანხმებს. თუ არავინ მოინიშნა — ყველა, ვისაც აქვს უფლება „ფორმების შეთანხმება და დახურვა“.
+Что дальше~~What happens next~~რა ხდება შემდეგ
+Выполнить и закрыть~~Carry out and close~~შესრულება და დახურვა
+Только записать и разослать~~Only record and distribute~~მხოლოდ ჩაწერა და დაგზავნა
+Получатели отмечают выполнение, автор проверяет и закрывает форму.~~Recipients mark the work as done, the author verifies and closes the form.~~მიმღებები აღნიშნავენ შესრულებას, ავტორი ამოწმებს და ხურავს ფორმას.
+Получатели отмечают, что ознакомились. Выполнять и закрывать ничего не нужно.~~Recipients confirm they have read it. Nothing needs to be carried out or closed.~~მიმღებები ადასტურებენ, რომ გაეცნენ. შესრულება და დახურვა საჭირო არ არის.
+Так форму увидит заполняющий. Здесь можно пробовать: ответы никуда не сохраняются.~~This is what people filling in the form will see. Try it here: answers are not saved.~~ასე დაინახავს ფორმას შემვსები. აქ შეგიძლიათ სცადოთ: პასუხები არსად ინახება.
+Без названия~~Untitled~~უსათაურო
+Сохранить и включить~~Save and enable~~შენახვა და ჩართვა
+Уйти без сохранения?~~Leave without saving?~~გასვლა შენახვის გარეშე?
+Последние изменения в форме не сохранены.~~Your latest changes to the form are not saved.~~ფორმის ბოლო ცვლილებები შენახული არ არის.
+Уйти~~Leave~~გასვლა
+Остаться~~Stay~~დარჩენა
+Пока никого. Запишите подрядчиков, и форма сама предложит нужных по этажу и виду работ.~~No one yet. Add contractors, and the form will suggest the right ones by floor and type of work.~~ჯერ არავინაა. ჩაწერეთ კონტრაქტორები და ფორმა თავად შემოგთავაზებთ საჭიროებს სართულისა და სამუშაოს სახის მიხედვით.
+Супервайзеры и ответственные~~Supervisors and people in charge~~სუპერვაიზერები და პასუხისმგებლები
+Добавить человека~~Add person~~ადამიანის დამატება
+Пока никого. Эти люди получают форму автоматически, когда выбран их этаж.~~No one yet. These people receive the form automatically when their floor is selected.~~ჯერ არავინაა. ეს ადამიანები ფორმას ავტომატურად იღებენ, როცა მათი სართულია არჩეული.
+все виды работ~~all types of work~~ყველა სახის სამუშაო
+Подрядчик и его этажи~~Contractor and their floors~~კონტრაქტორი და მისი სართულები
+Ответственный и его этажи~~Person in charge and their floors~~პასუხისმგებელი და მისი სართულები
+Форма предложит его, когда выбраны эти этажи.~~The form will suggest them when these floors are selected.~~ფორმა მას შემოგთავაზებთ, როცა ეს სართულებია არჩეული.
+Он получит форму сам, когда выбраны эти этажи.~~They receive the form automatically when these floors are selected.~~ის ფორმას ავტომატურად მიიღებს, როცა ეს სართულებია არჩეული.
+Вид работ~~Type of work~~სამუშაოს სახე
+Все виды работ~~All types of work~~ყველა სახის სამუშაო
+Убрать: {{name}}?~~Remove {{name}}?~~მოიხსნას {{name}}?
+Уже отправленные формы не изменятся.~~Forms already sent will not change.~~უკვე გაგზავნილი ფორმები არ შეიცვლება.
+Загружаем этажи…~~Loading floors…~~სართულები იტვირთება…
+В структуре проекта ещё нет этажей.~~The project structure has no floors yet.~~პროექტის სტრუქტურაში სართულები ჯერ არ არის.
+Чтобы отметить этажи подряд, нажмите первый, затем последний с клавишей Shift.~~To select a run of floors, click the first, then Shift-click the last.~~სართულების ზედიზედ მოსანიშნად დააჭირეთ პირველს, შემდეგ ბოლოს Shift ღილაკით.
+Зона или система~~Area or system~~ზონა ან სისტემა
+Выберите помещения~~Choose rooms~~აირჩიეთ სათავსები
+В проекте ещё нет типов номеров.~~The project has no room types yet.~~პროექტში ნომრის ტიპები ჯერ არ არის.
+Например, лестница 2 или система дымоудаления~~For example, staircase 2 or the smoke extraction system~~მაგალითად, კიბე 2 ან კვამლგაწოვის სისტემა
+Получат всегда~~Always receive it~~ყოველთვის მიიღებენ
+Отвечает за выбранное место~~In charge of the selected place~~პასუხისმგებელია არჩეულ ადგილზე
+В проекте никого нет на этих должностях: {{list}}~~No one in the project holds these positions: {{list}}~~პროექტში ამ თანამდებობებზე არავინაა: {{list}}
+Добавить подходящих: {{n}}~~Add suggested: {{n}}~~შესაბამისების დამატება: {{n}}
+В проекте пока нет подрядчиков.~~The project has no contractors yet.~~პროექტში კონტრაქტორები ჯერ არ არის.
+нет людей в проекте — уведомление не придёт~~no people in the project, so no notification will be sent~~პროექტში ხალხი არ ჰყავს — შეტყობინება არ მივა
+по месту~~by place~~ადგილით
+За это место ни один подрядчик не записан, выберите сами. Этажи назначаются в настройке форм.~~No contractor is assigned to this place, so choose one yourself. Floors are assigned in Form setup.~~ამ ადგილზე კონტრაქტორი ჩაწერილი არ არის, აირჩიეთ თავად. სართულები ინიშნება ფორმების მართვაში.
+Ещё люди~~More people~~კიდევ ადამიანები
+Файл «{{name}}» больше 150 МБ.~~The file “{{name}}” is larger than 150 MB.~~ფაილი „{{name}}“ 150 მბ-ზე დიდია.
+Не удалось загрузить «{{name}}». Попробуйте ещё раз.~~Could not upload “{{name}}”. Try again.~~„{{name}}“ ვერ აიტვირთა. სცადეთ ხელახლა.
+из документов~~from documents~~დოკუმენტებიდან
+Загружаем: {{n}}~~Uploading: {{n}}~~იტვირთება: {{n}}
+Загрузить файлы~~Upload files~~ფაილების ატვირთვა
+Из файлов проекта~~From project files~~პროექტის ფაილებიდან
+У части документов нет действующей версии, они не добавлены.~~Some documents have no current version and were not added.~~ზოგ დოკუმენტს მოქმედი ვერსია არ აქვს, ისინი არ დაემატა.
+Удалить строку {{n}}~~Delete row {{n}}~~სტრიქონის წაშლა {{n}}
+Не выбрано~~Not selected~~არ არის არჩეული
+Не выбран~~Not selected~~არ არის არჩეული
+Здесь будут кнопки «Загрузить файлы» и «Из файлов проекта».~~The “Upload files” and “From project files” buttons will be here.~~აქ იქნება ღილაკები „ფაილების ატვირთვა“ და „პროექტის ფაილებიდან“.
+Обязательное поле~~Required field~~სავალდებულო ველი
+Заполните это поле~~Fill in this field~~შეავსეთ ეს ველი
+Получатели~~Recipients~~მიმღებები
+Выдал: подпись, дата~~Issued by: signature, date~~გასცა: ხელმოწერა, თარიღი
+Получил: подпись, дата~~Received by: signature, date~~მიიღო: ხელმოწერა, თარიღი
+Коротко о чём форма — видна в списке. Есть в каждой форме~~What the form is about, shown in the list. Every form has it~~მოკლედ, რას ეხება ფორმა — ჩანს სიაში. აქვს ყველა ფორმას
+Направление проекта; по нему подбираются подрядчики~~Project discipline; used to suggest contractors~~პროექტის მიმართულება; მის მიხედვით შეირჩევა კონტრაქტორები
+Весь проект, этажи, помещения, тип номера или зона~~Entire project, floors, rooms, a room type or an area~~მთელი პროექტი, სართულები, სათავსები, ნომრის ტიპი ან ზონა
+Обычный, срочно, критично~~Normal, urgent, critical~~ჩვეულებრივი, სასწრაფო, კრიტიკული
+Просроченное выделяется в списке~~Overdue forms are highlighted in the list~~ვადაგადაცილებული სიაში გამოიყოფა
+Файлы с компьютера, фото и документы проекта~~Files from your computer, photos and project documents~~ფაილები კომპიუტერიდან, ფოტოები და პროექტის დოკუმენტები
+Подрядчики по этажам и люди, которым уйдёт форма~~Contractors by floor and the people who will get the form~~კონტრაქტორები სართულების მიხედვით და ადამიანები, ვისაც ფორმა გაეგზავნება
+Заголовок раздела~~Section heading~~სექციის სათაური
+Делит форму на части~~Splits the form into parts~~ფორმას ნაწილებად ყოფს
+Короткий ответ~~Short answer~~მოკლე პასუხი
+Длинный ответ в несколько строк~~Long answer on several lines~~გრძელი პასუხი რამდენიმე სტრიქონად
+Число~~Number~~რიცხვი
+Количество, размер~~Quantity, size~~რაოდენობა, ზომა
+День в календаре~~A day in the calendar~~დღე კალენდარში
+Один из списка~~One from a list~~ერთი სიიდან
+Выбрать один вариант~~Choose one option~~ერთი ვარიანტის არჩევა
+Несколько из списка~~Several from a list~~რამდენიმე სიიდან
+Отметить подходящие варианты~~Tick all that apply~~შესაბამისი ვარიანტების მონიშვნა
+Галочка~~Checkbox~~მოსანიშნი
+Да или нет~~Yes or no~~კი ან არა
+Строки с вашими столбцами~~Rows with your own columns~~სტრიქონები თქვენი სვეტებით
+Участник проекта~~Project member~~პროექტის წევრი
+Вариант {{n}}~~Option {{n}}~~ვარიანტი {{n}}
+Столбец {{n}}~~Column {{n}}~~სვეტი {{n}}
+Документы и их версии, сравнение версий, формы, чертежи и планы с отметками~~Documents and their versions, version comparison, forms, drawings and marked-up plans~~დოკუმენტები და მათი ვერსიები, ვერსიების შედარება, ფორმები, ნახაზები და გეგმები ნიშნულებით
+Заполнить форму~~Fill in a form~~ფორმის შევსება
+Загружаем формы…~~Loading forms…~~ფორმები იტვირთება…
+Настраивать формы может руководитель проекта.~~Only the project manager can set up forms.~~ფორმების მართვა პროექტის მენეჯერს შეუძლია.
+К списку форм~~Back to forms~~ფორმების სიაში
+{{name}} — копия~~{{name}} (copy)~~{{name}} — ასლი
+Формы~~Forms~~ფორმები
+Кто за какие этажи отвечает~~Who is in charge of which floors~~ვინ რომელ სართულებზეა პასუხისმგებელი
+Собрать форму~~Build a form~~ფორმის აწყობა
+Начать с образца Site Instruction~~Start from the Site Instruction sample~~დაწყება Site Instruction-ის ნიმუშით
+Форм пока нет. Начните с образца: его можно поправить под себя.~~No forms yet. Start from the sample: you can adapt it to your needs.~~ფორმები ჯერ არ არის. დაიწყეთ ნიმუშით: მისი თქვენზე მორგება შეიძლება.
+Можно заполнять~~Ready to fill in~~შევსება შეიძლება
+Сделать копию~~Make a copy~~ასლის შექმნა
+Убрать в архив~~Archive~~არქივში გადატანა
+Изменения формы действуют для новых заполнений. Уже отправленные остаются такими, какими были.~~Changes apply to newly filled forms. Forms already sent stay as they were.~~ფორმის ცვლილებები მოქმედებს ახალ შევსებებზე. უკვე გაგზავნილი უცვლელი რჩება.
+Удалить форму «{{name}}»?~~Delete the form “{{name}}”?~~წაიშალოს ფორმა „{{name}}“?
+Вернуть её будет нельзя. Если по форме уже есть записи, её можно только убрать в архив.~~This cannot be undone. A form that already has records can only be archived.~~მისი დაბრუნება შეუძლებელი იქნება. თუ ფორმით ჩანაწერები უკვე არსებობს, მხოლოდ არქივში გადატანა შეიძლება.
+Загружаем форму…~~Loading the form…~~ფორმა იტვირთება…
+Форма не найдена~~Form not found~~ფორმა ვერ მოიძებნა
+Отправлено на согласование~~Sent for approval~~გაგზავნილია შესათანხმებლად
+Форма выдана, получатели уведомлены~~Form issued, recipients notified~~ფორმა გაცემულია, მიმღებებს ეცნობათ
+Черновик удалён~~Draft deleted~~მონახაზი წაშლილია
+Не заполнено: {{list}}~~Not filled in: {{list}}~~შეუვსებელია: {{list}}
+номер появится после отправки~~the number appears after sending~~ნომერი გაგზავნის შემდეგ გამოჩნდება
+Возвращено на доработку~~Returned for changes~~დაბრუნებულია გადასამუშავებლად
+Сначала форма уйдёт на согласование, получатели увидят её после.~~The form goes for approval first; recipients see it afterwards.~~ჯერ ფორმა შესათანხმებლად გაიგზავნება, მიმღებები შემდეგ ნახავენ.
+Форма сразу уйдёт всем получателям.~~The form goes to all recipients right away.~~ფორმა მაშინვე გაეგზავნება ყველა მიმღებს.
+На согласование~~Send for approval~~შესათანხმებლად
+Выдать~~Issue~~გაცემა
+Удалить черновик?~~Delete the draft?~~წაიშალოს მონახაზი?
+Заполненное пропадёт, вернуть его будет нельзя.~~What you filled in will be lost for good.~~შევსებული დაიკარგება, მისი დაბრუნება შეუძლებელი იქნება.
+Создан черновик~~Draft created~~შეიქმნა მონახაზი
+Согласовано~~Approved~~შეთანხმებულია
+Возвращено автору~~Returned to the author~~დაუბრუნდა ავტორს
+Выдано получателям~~Issued to recipients~~გაეცა მიმღებებს
+Работа начата~~Work started~~სამუშაო დაწყებულია
+Работа выполнена~~Work done~~სამუშაო შესრულებულია
+Не принято, возвращено в работу~~Not accepted, returned to work~~არ არის მიღებული, დაბრუნდა სამუშაოში
+Проверено и закрыто~~Verified and closed~~შემოწმდა და დაიხურა
+Автор увидит причину и сможет исправить форму.~~The author will see the reason and can correct the form.~~ავტორი დაინახავს მიზეზს და შეძლებს ფორმის შესწორებას.
+Что исправить~~What to correct~~რა შესწორდეს
+Автор проверит и закроет форму.~~The author will verify and close the form.~~ავტორი შეამოწმებს და დახურავს ფორმას.
+Исполнители получат уведомление с причиной.~~The people doing the work will be notified with the reason.~~შემსრულებლები მიიღებენ შეტყობინებას მიზეზით.
+Что не принято~~What was not accepted~~რა არ არის მიღებული
+Закрыть форму~~Close form~~ფორმის დახურვა
+Закрывайте только после проверки на месте.~~Close only after checking on site.~~დახურეთ მხოლოდ ადგილზე შემოწმების შემდეგ.
+Отменить форму~~Cancel form~~ფორმის გაუქმება
+Номер останется в списке, получатели узнают об отмене.~~The number stays in the list, and recipients are told it was cancelled.~~ნომერი სიაში დარჩება, მიმღებები გაუქმების შესახებ შეიტყობენ.
+Проверьте и согласуйте. Получатели увидят форму после согласования.~~Review and approve. Recipients will see the form once it is approved.~~შეამოწმეთ და შეათანხმეთ. მიმღებები ფორმას შეთანხმების შემდეგ ნახავენ.
+Форма ждёт согласования. Выполнять её пока нельзя.~~The form is waiting for approval. Do not carry it out yet.~~ფორმა შეთანხმებას ელოდება. მისი შესრულება ჯერ არ შეიძლება.
+Работа отмечена выполненной. Проверьте на месте и закройте форму.~~The work is marked as done. Check it on site and close the form.~~სამუშაო მონიშნულია შესრულებულად. შეამოწმეთ ადგილზე და დახურეთ ფორმა.
+Работа выполнена, автор проверяет.~~The work is done, the author is verifying it.~~სამუშაო შესრულებულია, ავტორი ამოწმებს.
+Когда работа будет сделана, нажмите «Выполнено».~~When the work is finished, press “Done”.~~როცა სამუშაო დასრულდება, დააჭირეთ „შესრულებულია“.
+Согласовать и выдать~~Approve and issue~~შეთანხმება და გაცემა
+Вернуть в черновик~~Back to draft~~მონახაზში დაბრუნება
+Начать работу~~Start work~~სამუშაოს დაწყება
+Проверено, закрыть~~Verified, close~~შემოწმდა, დახურვა
+Обсуждение~~Discussion~~განხილვა
+Получат после согласования~~Will receive it after approval~~მიიღებენ შეთანხმების შემდეგ
+ознакомились {{a}} из {{b}}~~read by {{a}} of {{b}}~~გაეცნო {{a}} / {{b}}
+В проекте нет людей этой организации. Передайте PDF сами.~~This organization has no people in the project. Pass on the PDF yourself.~~ამ ორგანიზაციის ხალხი პროექტში არ არის. PDF თავად გადაეცით.
+ознакомлен~~read~~გაეცნო
+не подтвердил~~not confirmed~~არ დაუდასტურებია
+Ход~~Progress~~მიმდინარეობა
+Выполнение проверено на месте~~The work has been checked on site~~შესრულება ადგილზე შემოწმებულია
+Чертежи и документы обновлены или это не нужно~~Drawings and documents are updated, or no update is needed~~ნახაზები და დოკუმენტები განახლებულია ან ეს საჭირო არ არის
+допишите и отправьте~~finish and send~~დაასრულეთ და გაგზავნეთ
+согласуйте~~approve~~შეათანხმეთ
+ознакомьтесь~~read and confirm~~გაეცანით
+проверьте и закройте~~verify and close~~შეამოწმეთ და დახურეთ
+Форм пока нет~~No forms yet~~ფორმები ჯერ არ არის
+Здесь появятся формы, которые вам направят: их нужно прочитать, выполнить и отметить.~~Forms sent to you will appear here: read them, carry them out and mark them as done.~~აქ გამოჩნდება თქვენთვის გამოგზავნილი ფორმები: წაიკითხეთ, შეასრულეთ და მონიშნეთ.
+Форма — это документ с номером: его заполняют на площадке, он сразу приходит всем, кого касается, и закрывается после проверки. Начните с готовой Site Instruction или соберите свою.~~A form is a numbered document: it is filled in on site, goes straight to everyone concerned, and is closed after verification. Start with the ready-made Site Instruction or build your own.~~ფორმა არის ნომრიანი დოკუმენტი: ივსება ობიექტზე, მაშინვე მიდის ყველასთან, ვისაც ეხება, და იხურება შემოწმების შემდეგ. დაიწყეთ მზა Site Instruction-ით ან ააწყვეთ საკუთარი.
+Добавить Site Instruction~~Add Site Instruction~~Site Instruction-ის დამატება
+Собрать свою форму~~Build your own form~~საკუთარი ფორმის აწყობა
+Формы добавляет руководитель проекта.~~Forms are added by the project manager.~~ფორმებს პროექტის მენეჯერი ამატებს.
+Открытых форм нет.~~No open forms.~~ღია ფორმები არ არის.
+Открыто: {{n}}.~~Open: {{n}}.~~ღიაა: {{n}}.
+Просрочено: {{n}}.~~Overdue: {{n}}.~~ვადაგადაცილებულია: {{n}}.
+Ждут вас: {{n}}~~Waiting for you: {{n}}~~გელოდებათ: {{n}}
+без темы~~no subject~~თემის გარეშე
+Форма~~Form~~ფორმა
+Все формы~~All forms~~ყველა ფორმა
+Номер, тема, автор~~Number, subject, author~~ნომერი, თემა, ავტორი
+Заполненных форм пока нет.~~No forms filled in yet.~~შევსებული ფორმები ჯერ არ არის.
+По этим условиям форм нет.~~No forms match these filters.~~ამ პირობებით ფორმები არ არის.
+Мест: {{n}}~~Places: {{n}}~~ადგილები: {{n}}
+Без темы~~No subject~~თემის გარეშე
+просрочено, {{d}}~~overdue, {{d}}~~ვადაგადაცილებულია, {{d}}
+до {{d}}~~by {{d}}~~{{d}}-მდე
+Письменное указание на площадку: что сделать, где и кому~~Written instruction to the site: what to do, where and by whom~~წერილობითი მითითება ობიექტზე: რა გაკეთდეს, სად და ვის მიერ
+Тип указания~~Instruction type~~მითითების ტიპი
+Техническое изменение~~Technical change~~ტექნიკური ცვლილება
+Рабочее указание~~Routine instruction~~სამუშაო მითითება
+Исправить качество~~Quality correction~~ხარისხის გასწორება
+Безопасность~~Safety~~უსაფრთხოება
+Остановить работы~~Stop work~~სამუშაოების შეჩერება
+Где выполнить~~Where to carry it out~~სად შესრულდეს
+Указание~~Instruction~~მითითება
+Изменение утверждённого проекта нельзя выполнять до согласования~~Changes affecting approved designs require technical approval before execution~~დამტკიცებული პროექტის ცვლილება შეთანხმებამდე არ უნდა შესრულდეს
+Чертёж или документ~~Drawing or document~~ნახაზი ან დოკუმენტი
+Например, ARC-017 / Rev.04~~For example, ARC-017 / Rev.04~~მაგალითად, ARC-017 / Rev.04
+Выполнить до~~Required by~~შესრულების ვადა
+Чертежи, фото, схемы~~Drawings, photos, sketches~~ნახაზები, ფოტოები, სქემები
+Кому~~To~~ვის
+Видеть формы проекта (Site Instruction и другие)~~View project forms (Site Instruction and others)~~პროექტის ფორმების ნახვა (Site Instruction და სხვა)
+Заполнять и отправлять формы~~Fill in and send forms~~ფორმების შევსება და გაგზავნა
+Согласовывать и закрывать формы~~Approve and close forms~~ფორმების შეთანხმება და დახურვა
+Собирать формы в конструкторе и назначать этажи~~Build forms and assign floors~~ფორმების აწყობა და სართულების მინიჭება
+Вам направлена форма. Откройте и отметьте, что ознакомились~~A form has been sent to you. Open it and confirm you have read it~~თქვენ გამოგიგზავნეს ფორმა. გახსენით და დაადასტურეთ, რომ გაეცანით
+Форма ждёт вашего согласования~~A form is waiting for your approval~~ფორმა თქვენს შეთანხმებას ელოდება
+Форма согласована и выдана~~The form is approved and issued~~ფორმა შეთანხმდა და გაიცა
+Форма возвращена на доработку~~The form was returned for changes~~ფორმა დაბრუნდა გადასამუშავებლად
+Работа выполнена, проверьте и закройте форму~~The work is done, verify it and close the form~~სამუშაო შესრულებულია, შეამოწმეთ და დახურეთ ფორმა
+Работа не принята, форма возвращена в работу~~The work was not accepted, the form was returned to work~~სამუშაო არ იქნა მიღებული, ფორმა სამუშაოში დაბრუნდა
+Форма отменена~~The form was cancelled~~ფორმა გაუქმებულია
+Позиция бюджета~~Budget reference number~~ბიუჯეტის პოზიცია
+Номер и название статьи бюджета, без сумм. Подрядчики не видят~~Budget item number and name, no amounts. Contractors do not see it~~ბიუჯეტის მუხლის ნომერი და დასახელება, თანხების გარეშე. კონტრაქტორები ვერ ხედავენ
+В проекте пока нет статей бюджета.~~This project has no budget items yet.~~პროექტში ჯერ არ არის ბიუჯეტის მუხლები.
+Статья удалена из бюджета~~Item removed from the budget~~მუხლი ბიუჯეტიდან წაშლილია
+Добавить ещё позицию~~Add another item~~კიდევ ერთი პოზიციის დამატება
+Выберите позицию~~Choose an item~~აირჩიეთ პოზიცია
+Видят только сотрудники компании: подрядчику и в PDF позиция не показывается.~~Visible to company staff only: not shown to the contractor or in the PDF.~~ხედავენ მხოლოდ კომპანიის თანამშრომლები: კონტრაქტორისთვის და PDF-ში პოზიცია არ ჩანს.

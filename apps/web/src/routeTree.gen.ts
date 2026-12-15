@@ -47,6 +47,8 @@ import { Route as AppProjectsCodeDocumentsRouteImport } from './routes/_app/proj
 import { Route as AppProjectsCodeEquipmentRouteImport } from './routes/_app/projects/$code.equipment'
 import { Route as AppProjectsCodeEvmRouteImport } from './routes/_app/projects/$code.evm'
 import { Route as AppProjectsCodeFfeRouteImport } from './routes/_app/projects/$code.ffe'
+import { Route as AppProjectsCodeFormSetupRouteImport } from './routes/_app/projects/$code.form-setup'
+import { Route as AppProjectsCodeFormsRouteImport } from './routes/_app/projects/$code.forms'
 import { Route as AppProjectsCodeInspectionsRouteImport } from './routes/_app/projects/$code.inspections'
 import { Route as AppProjectsCodeLocationsRouteImport } from './routes/_app/projects/$code.locations'
 import { Route as AppProjectsCodeMeetingsRouteImport } from './routes/_app/projects/$code.meetings'
@@ -67,6 +69,7 @@ import { Route as AppProjectsCodeWalkRouteImport } from './routes/_app/projects/
 import { Route as AppProjectsCodeWeekRouteImport } from './routes/_app/projects/$code.week'
 import { Route as AppProjectsCodeWhereamiRouteImport } from './routes/_app/projects/$code.whereami'
 import { Route as AppProjectsCodeDocumentIdRouteImport } from './routes/_app/projects/$code.document.$id'
+import { Route as AppProjectsCodeFormIdRouteImport } from './routes/_app/projects/$code.form.$id'
 import { Route as AppProjectsCodeInspectionIdRouteImport } from './routes/_app/projects/$code.inspection.$id'
 import { Route as AppProjectsCodeLocationsPathRouteImport } from './routes/_app/projects/$code.locations.$path'
 import { Route as AppProjectsCodeMeetingIdRouteImport } from './routes/_app/projects/$code.meeting.$id'
@@ -271,6 +274,17 @@ const AppProjectsCodeFfeRoute = AppProjectsCodeFfeRouteImport.update({
   path: '/ffe',
   getParentRoute: () => AppProjectsCodeRoute,
 } as any)
+const AppProjectsCodeFormSetupRoute =
+  AppProjectsCodeFormSetupRouteImport.update({
+    id: '/form-setup',
+    path: '/form-setup',
+    getParentRoute: () => AppProjectsCodeRoute,
+  } as any)
+const AppProjectsCodeFormsRoute = AppProjectsCodeFormsRouteImport.update({
+  id: '/forms',
+  path: '/forms',
+  getParentRoute: () => AppProjectsCodeRoute,
+} as any)
 const AppProjectsCodeInspectionsRoute =
   AppProjectsCodeInspectionsRouteImport.update({
     id: '/inspections',
@@ -375,6 +389,11 @@ const AppProjectsCodeDocumentIdRoute =
     path: '/document/$id',
     getParentRoute: () => AppProjectsCodeRoute,
   } as any)
+const AppProjectsCodeFormIdRoute = AppProjectsCodeFormIdRouteImport.update({
+  id: '/form/$id',
+  path: '/form/$id',
+  getParentRoute: () => AppProjectsCodeRoute,
+} as any)
 const AppProjectsCodeInspectionIdRoute =
   AppProjectsCodeInspectionIdRouteImport.update({
     id: '/inspection/$id',
@@ -462,6 +481,8 @@ export interface FileRoutesByFullPath {
   '/projects/$code/equipment': typeof AppProjectsCodeEquipmentRoute
   '/projects/$code/evm': typeof AppProjectsCodeEvmRoute
   '/projects/$code/ffe': typeof AppProjectsCodeFfeRoute
+  '/projects/$code/form-setup': typeof AppProjectsCodeFormSetupRoute
+  '/projects/$code/forms': typeof AppProjectsCodeFormsRoute
   '/projects/$code/inspections': typeof AppProjectsCodeInspectionsRoute
   '/projects/$code/locations': typeof AppProjectsCodeLocationsRouteWithChildren
   '/projects/$code/meetings': typeof AppProjectsCodeMeetingsRoute
@@ -483,6 +504,7 @@ export interface FileRoutesByFullPath {
   '/projects/$code/whereami': typeof AppProjectsCodeWhereamiRoute
   '/projects/$code/': typeof AppProjectsCodeIndexRoute
   '/projects/$code/document/$id': typeof AppProjectsCodeDocumentIdRoute
+  '/projects/$code/form/$id': typeof AppProjectsCodeFormIdRoute
   '/projects/$code/inspection/$id': typeof AppProjectsCodeInspectionIdRoute
   '/projects/$code/locations/$path': typeof AppProjectsCodeLocationsPathRoute
   '/projects/$code/meeting/$id': typeof AppProjectsCodeMeetingIdRoute
@@ -529,6 +551,8 @@ export interface FileRoutesByTo {
   '/projects/$code/equipment': typeof AppProjectsCodeEquipmentRoute
   '/projects/$code/evm': typeof AppProjectsCodeEvmRoute
   '/projects/$code/ffe': typeof AppProjectsCodeFfeRoute
+  '/projects/$code/form-setup': typeof AppProjectsCodeFormSetupRoute
+  '/projects/$code/forms': typeof AppProjectsCodeFormsRoute
   '/projects/$code/inspections': typeof AppProjectsCodeInspectionsRoute
   '/projects/$code/locations': typeof AppProjectsCodeLocationsRouteWithChildren
   '/projects/$code/meetings': typeof AppProjectsCodeMeetingsRoute
@@ -549,6 +573,7 @@ export interface FileRoutesByTo {
   '/projects/$code/whereami': typeof AppProjectsCodeWhereamiRoute
   '/projects/$code': typeof AppProjectsCodeIndexRoute
   '/projects/$code/document/$id': typeof AppProjectsCodeDocumentIdRoute
+  '/projects/$code/form/$id': typeof AppProjectsCodeFormIdRoute
   '/projects/$code/inspection/$id': typeof AppProjectsCodeInspectionIdRoute
   '/projects/$code/locations/$path': typeof AppProjectsCodeLocationsPathRoute
   '/projects/$code/meeting/$id': typeof AppProjectsCodeMeetingIdRoute
@@ -598,6 +623,8 @@ export interface FileRoutesById {
   '/_app/projects/$code/equipment': typeof AppProjectsCodeEquipmentRoute
   '/_app/projects/$code/evm': typeof AppProjectsCodeEvmRoute
   '/_app/projects/$code/ffe': typeof AppProjectsCodeFfeRoute
+  '/_app/projects/$code/form-setup': typeof AppProjectsCodeFormSetupRoute
+  '/_app/projects/$code/forms': typeof AppProjectsCodeFormsRoute
   '/_app/projects/$code/inspections': typeof AppProjectsCodeInspectionsRoute
   '/_app/projects/$code/locations': typeof AppProjectsCodeLocationsRouteWithChildren
   '/_app/projects/$code/meetings': typeof AppProjectsCodeMeetingsRoute
@@ -619,6 +646,7 @@ export interface FileRoutesById {
   '/_app/projects/$code/whereami': typeof AppProjectsCodeWhereamiRoute
   '/_app/projects/$code/': typeof AppProjectsCodeIndexRoute
   '/_app/projects/$code/document/$id': typeof AppProjectsCodeDocumentIdRoute
+  '/_app/projects/$code/form/$id': typeof AppProjectsCodeFormIdRoute
   '/_app/projects/$code/inspection/$id': typeof AppProjectsCodeInspectionIdRoute
   '/_app/projects/$code/locations/$path': typeof AppProjectsCodeLocationsPathRoute
   '/_app/projects/$code/meeting/$id': typeof AppProjectsCodeMeetingIdRoute
@@ -668,6 +696,8 @@ export interface FileRouteTypes {
     | '/projects/$code/equipment'
     | '/projects/$code/evm'
     | '/projects/$code/ffe'
+    | '/projects/$code/form-setup'
+    | '/projects/$code/forms'
     | '/projects/$code/inspections'
     | '/projects/$code/locations'
     | '/projects/$code/meetings'
@@ -689,6 +719,7 @@ export interface FileRouteTypes {
     | '/projects/$code/whereami'
     | '/projects/$code/'
     | '/projects/$code/document/$id'
+    | '/projects/$code/form/$id'
     | '/projects/$code/inspection/$id'
     | '/projects/$code/locations/$path'
     | '/projects/$code/meeting/$id'
@@ -735,6 +766,8 @@ export interface FileRouteTypes {
     | '/projects/$code/equipment'
     | '/projects/$code/evm'
     | '/projects/$code/ffe'
+    | '/projects/$code/form-setup'
+    | '/projects/$code/forms'
     | '/projects/$code/inspections'
     | '/projects/$code/locations'
     | '/projects/$code/meetings'
@@ -755,6 +788,7 @@ export interface FileRouteTypes {
     | '/projects/$code/whereami'
     | '/projects/$code'
     | '/projects/$code/document/$id'
+    | '/projects/$code/form/$id'
     | '/projects/$code/inspection/$id'
     | '/projects/$code/locations/$path'
     | '/projects/$code/meeting/$id'
@@ -803,6 +837,8 @@ export interface FileRouteTypes {
     | '/_app/projects/$code/equipment'
     | '/_app/projects/$code/evm'
     | '/_app/projects/$code/ffe'
+    | '/_app/projects/$code/form-setup'
+    | '/_app/projects/$code/forms'
     | '/_app/projects/$code/inspections'
     | '/_app/projects/$code/locations'
     | '/_app/projects/$code/meetings'
@@ -824,6 +860,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$code/whereami'
     | '/_app/projects/$code/'
     | '/_app/projects/$code/document/$id'
+    | '/_app/projects/$code/form/$id'
     | '/_app/projects/$code/inspection/$id'
     | '/_app/projects/$code/locations/$path'
     | '/_app/projects/$code/meeting/$id'
@@ -1112,6 +1149,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsCodeFfeRouteImport
       parentRoute: typeof AppProjectsCodeRoute
     }
+    '/_app/projects/$code/form-setup': {
+      id: '/_app/projects/$code/form-setup'
+      path: '/form-setup'
+      fullPath: '/projects/$code/form-setup'
+      preLoaderRoute: typeof AppProjectsCodeFormSetupRouteImport
+      parentRoute: typeof AppProjectsCodeRoute
+    }
+    '/_app/projects/$code/forms': {
+      id: '/_app/projects/$code/forms'
+      path: '/forms'
+      fullPath: '/projects/$code/forms'
+      preLoaderRoute: typeof AppProjectsCodeFormsRouteImport
+      parentRoute: typeof AppProjectsCodeRoute
+    }
     '/_app/projects/$code/inspections': {
       id: '/_app/projects/$code/inspections'
       path: '/inspections'
@@ -1252,6 +1303,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsCodeDocumentIdRouteImport
       parentRoute: typeof AppProjectsCodeRoute
     }
+    '/_app/projects/$code/form/$id': {
+      id: '/_app/projects/$code/form/$id'
+      path: '/form/$id'
+      fullPath: '/projects/$code/form/$id'
+      preLoaderRoute: typeof AppProjectsCodeFormIdRouteImport
+      parentRoute: typeof AppProjectsCodeRoute
+    }
     '/_app/projects/$code/inspection/$id': {
       id: '/_app/projects/$code/inspection/$id'
       path: '/inspection/$id'
@@ -1369,6 +1427,8 @@ interface AppProjectsCodeRouteChildren {
   AppProjectsCodeEquipmentRoute: typeof AppProjectsCodeEquipmentRoute
   AppProjectsCodeEvmRoute: typeof AppProjectsCodeEvmRoute
   AppProjectsCodeFfeRoute: typeof AppProjectsCodeFfeRoute
+  AppProjectsCodeFormSetupRoute: typeof AppProjectsCodeFormSetupRoute
+  AppProjectsCodeFormsRoute: typeof AppProjectsCodeFormsRoute
   AppProjectsCodeInspectionsRoute: typeof AppProjectsCodeInspectionsRoute
   AppProjectsCodeLocationsRoute: typeof AppProjectsCodeLocationsRouteWithChildren
   AppProjectsCodeMeetingsRoute: typeof AppProjectsCodeMeetingsRoute
@@ -1390,6 +1450,7 @@ interface AppProjectsCodeRouteChildren {
   AppProjectsCodeWhereamiRoute: typeof AppProjectsCodeWhereamiRoute
   AppProjectsCodeIndexRoute: typeof AppProjectsCodeIndexRoute
   AppProjectsCodeDocumentIdRoute: typeof AppProjectsCodeDocumentIdRoute
+  AppProjectsCodeFormIdRoute: typeof AppProjectsCodeFormIdRoute
   AppProjectsCodeInspectionIdRoute: typeof AppProjectsCodeInspectionIdRoute
   AppProjectsCodeMeetingIdRoute: typeof AppProjectsCodeMeetingIdRoute
   AppProjectsCodeNoteIdRoute: typeof AppProjectsCodeNoteIdRoute
@@ -1410,6 +1471,8 @@ const AppProjectsCodeRouteChildren: AppProjectsCodeRouteChildren = {
   AppProjectsCodeEquipmentRoute: AppProjectsCodeEquipmentRoute,
   AppProjectsCodeEvmRoute: AppProjectsCodeEvmRoute,
   AppProjectsCodeFfeRoute: AppProjectsCodeFfeRoute,
+  AppProjectsCodeFormSetupRoute: AppProjectsCodeFormSetupRoute,
+  AppProjectsCodeFormsRoute: AppProjectsCodeFormsRoute,
   AppProjectsCodeInspectionsRoute: AppProjectsCodeInspectionsRoute,
   AppProjectsCodeLocationsRoute: AppProjectsCodeLocationsRouteWithChildren,
   AppProjectsCodeMeetingsRoute: AppProjectsCodeMeetingsRoute,
@@ -1431,6 +1494,7 @@ const AppProjectsCodeRouteChildren: AppProjectsCodeRouteChildren = {
   AppProjectsCodeWhereamiRoute: AppProjectsCodeWhereamiRoute,
   AppProjectsCodeIndexRoute: AppProjectsCodeIndexRoute,
   AppProjectsCodeDocumentIdRoute: AppProjectsCodeDocumentIdRoute,
+  AppProjectsCodeFormIdRoute: AppProjectsCodeFormIdRoute,
   AppProjectsCodeInspectionIdRoute: AppProjectsCodeInspectionIdRoute,
   AppProjectsCodeMeetingIdRoute: AppProjectsCodeMeetingIdRoute,
   AppProjectsCodeNoteIdRoute: AppProjectsCodeNoteIdRoute,

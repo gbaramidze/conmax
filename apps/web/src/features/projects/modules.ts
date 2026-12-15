@@ -55,9 +55,9 @@ export const MODULES: ModuleDef[] = [
     key: 'documents',
     label: 'moduleDocuments',
     icon: FolderOpen,
-    summary: tr('Документы и их версии, сравнение версий, чертежи и планы с отметками'),
+    summary: tr('Документы и их версии, сравнение версий, формы, чертежи и планы с отметками'),
     extras: [],
-    segments: ['documents', 'document', 'compare', 'plans', 'plan'],
+    segments: ['documents', 'document', 'compare', 'plans', 'plan', 'forms', 'form', 'form-setup'],
   },
   {
     key: 'staffing',
