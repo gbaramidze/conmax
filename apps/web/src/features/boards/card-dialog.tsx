@@ -20,6 +20,7 @@ import {
   ImageOff,
   KanbanSquare,
   Link2,
+  ListChecks,
   List as ListIcon,
   Lock,
   MessageSquare,
@@ -38,6 +39,7 @@ import {
 } from 'lucide-react'
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { useFullscreenPicker } from '@/components/responsive-picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -57,6 +59,7 @@ import {
   copyCard,
   createChecklist,
   createChecklistItem,
+  createChecklistTaskItem,
   deleteAttachment,
   deleteCard,
   deleteChecklist,
@@ -67,6 +70,7 @@ import {
   editComment,
   LABEL_STYLE,
   linkableCardsQuery,
+  linkableTasksQuery,
   positionBetween,
   POS_STEP,
   refreshBoard,
@@ -86,6 +90,7 @@ import {
   type CardPatch,
   type CommentAttachment,
   type Checklist,
+  type ChecklistTask,
   type RichText,
 } from '@/features/boards/api'
 import { InlineInput } from '@/features/boards/board-canvas'
@@ -94,6 +99,8 @@ import { RichEditor, RichView } from '@/features/boards/rich-text'
 import { fileLook } from '@/features/documents/file-look'
 import type { ViewerItem } from '@/features/documents/file-viewer'
 import { AutomationBadge } from '@/features/boards/automations'
+import { DEFAULT_TASK_SEARCH } from '@/features/tasks/api'
+import { StatusBadge } from '@/features/tasks/status-badge'
 import { ProjectFilePicker } from '@/features/boards/project-file-picker'
 import { boardMemberIds, cardGuestCandidates, cardGuests, cardMemberCandidates, iAmBoardMember, type BoardPerson } from '@/features/boards/people'
 import { CoverPicker, DatesPicker, LabelsPicker, PeoplePicker, PickerPopover, VisibilityPicker } from '@/features/boards/pickers'
@@ -490,7 +497,7 @@ function CardBody({
 
             {/* Чек-листы */}
             {detail?.checklists.map((cl) => (
-              <ChecklistBlock key={cl.id} checklist={cl} card={card} run={run} assign={assign} />
+              <ChecklistBlock key={cl.id} checklist={cl} card={card} projectId={data.board.project_id} run={run} assign={assign} />
             ))}
           </div>
 
@@ -1227,11 +1234,13 @@ interface ChecklistAssign {
 function ChecklistBlock({
   checklist,
   card,
+  projectId,
   run,
   assign,
 }: {
   checklist: Checklist
   card: BoardCard
+  projectId: string
   run: (fn: () => Promise<unknown>) => Promise<void>
   assign: ChecklistAssign | null
 }) {
@@ -1295,9 +1304,13 @@ function ChecklistBlock({
         </div>
       </div>
       <ul className="-ml-8 flex flex-col">
-        {shown.map((item) => (
-          <ChecklistRow key={item.id} item={item} onToggle={(v) => void toggle(item.id, v)} run={run} assign={assign} />
-        ))}
+        {shown.map((item) =>
+          item.task_id ? (
+            <ChecklistTaskRow key={item.id} item={item} run={run} />
+          ) : (
+            <ChecklistRow key={item.id} item={item} onToggle={(v) => void toggle(item.id, v)} run={run} assign={assign} />
+          ),
+        )}
       </ul>
       {hideDone && done === items.length && items.length > 0 && <p className="text-sm text-muted-foreground">{tr('Все пункты выполнены!')}</p>}
       {adding ? (
@@ -1306,9 +1319,26 @@ function ChecklistBlock({
           onClose={() => setAdding(false)}
         />
       ) : (
-        <Button type="button" size="sm" variant="secondary" className="mt-1" onClick={() => setAdding(true)}>
-          {tr('Добавить элемент')}
-        </Button>
+        <div className="mt-1 flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="secondary" onClick={() => setAdding(true)}>
+            {tr('Добавить элемент')}
+          </Button>
+          <PickerPopover
+            title={tr('Привязать задачу')}
+            className="w-[380px]"
+            trigger={
+              <Button type="button" size="sm" variant="secondary">
+                <ListChecks /> {tr('Привязать задачу')}
+              </Button>
+            }
+          >
+            <TaskLinkList
+              projectId={projectId}
+              taken={new Set(items.flatMap((i) => i.task_id ?? []))}
+              onPick={(task) => run(() => createChecklistTaskItem(card, checklist.id, task, positionBetween(items.at(-1)?.position, undefined)))}
+            />
+          </PickerPopover>
+        </div>
       )}
     </Section>
   )
@@ -1410,6 +1440,106 @@ function ChecklistRow({
         <X />
       </Button>
     </li>
+  )
+}
+
+/** Пункт-задача: номер, название, статус и исполнитель — из задачи; галочка ставится сама, когда задача выполнена */
+function ChecklistTaskRow({ item, run }: { item: Checklist['items'][number]; run: (fn: () => Promise<unknown>) => Promise<void> }) {
+  const { code } = useParams({ strict: false }) as { code?: string }
+  const task = item.task
+  const name = task ? `${task.key} ${task.title}` : tr('Задача недоступна')
+  const hint = tr('Галочка ставится сама, когда задача выполнена')
+  return (
+    <li className="group flex min-h-9 items-start gap-3 rounded-md py-1 pl-1.5 hover:bg-muted/60">
+      <span className="mt-1 flex shrink-0" title={hint}>
+        <input type="checkbox" checked={item.done} disabled readOnly aria-label={`${name}. ${hint}`} className="size-4 cursor-not-allowed accent-primary" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-6">
+        {task && code ? (
+          <Link to="/projects/$code/tasks/$key" params={{ code, key: task.key }} search={DEFAULT_TASK_SEARCH} className="min-w-0 break-words outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="ident mr-2 text-muted-foreground">{task.key}</span>
+            <span className={cn(item.done && 'text-muted-foreground line-through')}>{task.title}</span>
+          </Link>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 italic text-muted-foreground">
+            <Lock className="size-3.5" aria-hidden /> {name}
+          </span>
+        )}
+        {task?.status && <StatusBadge name={task.status.name} category={task.status.category} />}
+      </div>
+      {task?.assignee && (
+        <span className="flex shrink-0" title={tr('Исполнитель: {{name}}', { name: task.assignee.full_name })}>
+          <UserAvatar name={task.assignee.full_name} path={task.assignee.avatar_path} className="size-6 text-[10px]" />
+        </span>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        className="opacity-60 group-hover:opacity-100 md:opacity-0 md:focus-visible:opacity-100"
+        aria-label={tr('Убрать из чек-листа: {{name}}', { name })}
+        title={tr('Убрать из чек-листа (задача останется)')}
+        onClick={() => void run(() => deleteChecklistItem(item.id))}
+      >
+        <X />
+      </Button>
+    </li>
+  )
+}
+
+/** Выбор задач проекта для чек-листа: нажал — добавилась, окно остаётся открытым, чтобы выбрать несколько */
+function TaskLinkList({ projectId, taken, onPick }: { projectId: string; taken: Set<string>; onPick: (task: ChecklistTask) => Promise<void> }) {
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState(false)
+  const full = useFullscreenPicker()
+  const input = useRef<HTMLInputElement>(null)
+  // Курсор сразу в поиске; на телефоне — нет, чтобы клавиатура не закрыла список
+  useEffect(() => {
+    if (full) return
+    const t = setTimeout(() => input.current?.focus(), 0)
+    return () => clearTimeout(t)
+  }, [full])
+  const { data: tasks, isPending, isError } = useQuery(linkableTasksQuery(projectId, q.trim()))
+  return (
+    <div className="flex flex-col gap-2">
+      <Input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Номер или название задачи')} aria-label={tr('Номер или название задачи')} className="h-9" />
+      <ul className="flex max-h-72 flex-col overflow-y-auto">
+        {tasks?.map((task) => {
+          const already = taken.has(task.id)
+          return (
+            <li key={task.id}>
+              <button
+                type="button"
+                disabled={already || busy}
+                onClick={async () => {
+                  setBusy(true)
+                  try {
+                    await onPick(task)
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+                className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none enabled:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 break-words">{task.title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    <span className="ident">{task.key}</span>
+                    {task.status ? ` · ${task.status.name}` : ''}
+                    {task.assignee ? ` · ${task.assignee.full_name}` : ''}
+                  </span>
+                </span>
+                {already && <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-label={tr('Уже в чек-листе')} />}
+              </button>
+            </li>
+          )
+        })}
+        {isPending && <li className="h-10 animate-pulse rounded-md bg-muted" />}
+        {isError && <li className="py-2 text-center text-sm text-muted-foreground">{tr('Не удалось загрузить задачи.')}</li>}
+        {tasks?.length === 0 && <li className="py-2 text-center text-sm text-muted-foreground">{tr('Задач не нашли.')}</li>}
+      </ul>
+      <p className="px-1 text-xs text-muted-foreground">{tr('Галочка поставится сама, когда задача будет выполнена. Кто задачу не видит, увидит вместо названия «Задача недоступна».')}</p>
+    </div>
   )
 }
 

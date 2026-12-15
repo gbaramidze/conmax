@@ -1,6 +1,7 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query'
 import type React from 'react'
 import { FILES_BUCKET, uploadProjectFile } from '@/features/activity/api'
+import { cleanSearch, type StatusCategory } from '@/features/tasks/api'
 import { supabase } from '@/lib/supabase'
 import { tr } from '@/lib/tr'
 import { uuid } from '@/lib/utils'
@@ -235,7 +236,19 @@ export interface ChecklistItem {
   position: number
   /** Исполнитель пункта: если выбран, отметить пункт может только он (проверяет база) */
   assignee_id: string | null
+  /** Пункт — задача проекта: галочка повторяет её статус, вручную не меняется (следит база) */
+  task_id: string | null
+  /** Сама задача; пусто, если смотрящий её не видит */
+  task: ChecklistTask | null
 }
+export interface ChecklistTask {
+  id: string
+  key: string
+  title: string
+  status: { name: string; category: StatusCategory } | null
+  assignee: { id: string; full_name: string; avatar_path: string | null } | null
+}
+const CHECKLIST_TASK_SELECT = 'id, key, title, status:workflow_statuses!status_id(name, category), assignee:users!assignee_id(id, full_name, avatar_path)'
 export interface Checklist {
   id: string
   title: string
@@ -303,7 +316,7 @@ export const cardDetailQuery = (id: string) =>
       const [card, checklists, items, comments, activity, attachments] = await Promise.all([
         supabase.from('board_cards').select('id, description, description_doc, created_by').eq('id', id).maybeSingle(),
         supabase.from('board_checklists').select('id, title, position').eq('card_id', id).order('position'),
-        supabase.from('board_checklist_items').select('id, checklist_id, title, done, position, assignee_id').eq('card_id', id).order('position'),
+        supabase.from('board_checklist_items').select(`id, checklist_id, title, done, position, assignee_id, task_id, task:tasks(${CHECKLIST_TASK_SELECT})`).eq('card_id', id).order('position'),
         supabase
           .from('board_comments')
           .select(
@@ -320,7 +333,7 @@ export const cardDetailQuery = (id: string) =>
       ])
       for (const r of [card, checklists, items, comments, activity, attachments]) if (r.error) throw r.error
       if (!card.data) return null
-      const allItems = (items.data ?? []) as ChecklistItem[]
+      const allItems = (items.data ?? []) as unknown as ChecklistItem[]
       return {
         ...card.data,
         checklists: (checklists.data ?? []).map((c) => ({ ...c, items: allItems.filter((i) => i.checklist_id === c.id) })),
@@ -538,6 +551,29 @@ export async function createChecklistItem(card: Pick<BoardCard, 'id' | 'board_id
       .insert({ board_id: card.board_id, card_id: card.id, checklist_id: checklistId, title: title.trim(), position } as never),
   )
 }
+/** Задача проекта пунктом чек-листа: номер и галочку ставит база */
+export async function createChecklistTaskItem(card: Pick<BoardCard, 'id' | 'board_id'>, checklistId: string, task: Pick<ChecklistTask, 'id' | 'key'>, position: number) {
+  check(
+    await supabase
+      .from('board_checklist_items')
+      .insert({ board_id: card.board_id, card_id: card.id, checklist_id: checklistId, title: task.key, task_id: task.id, position } as never),
+  )
+}
+/** Задачи проекта для привязки к чек-листу: свежие сверху, поиск по номеру и названию */
+export const linkableTasksQuery = (projectId: string, q: string) =>
+  queryOptions({
+    queryKey: ['board-linkable-tasks', projectId, q],
+    staleTime: 10_000,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<ChecklistTask[]> => {
+      let req = supabase.from('tasks').select(CHECKLIST_TASK_SELECT).eq('project_id', projectId).is('deleted_at', null).order('created_at', { ascending: false }).limit(40)
+      const search = cleanSearch(q)
+      if (search) req = req.or(`title.ilike.*${search}*,key.ilike.*${search}*`)
+      const { data, error } = await req
+      if (error) throw error
+      return (data ?? []) as unknown as ChecklistTask[]
+    },
+  })
 export async function updateChecklistItem(id: string, patch: { title?: string; done?: boolean; position?: number; assignee_id?: string | null }) {
   check(await supabase.from('board_checklist_items').update(patch as never).eq('id', id))
 }

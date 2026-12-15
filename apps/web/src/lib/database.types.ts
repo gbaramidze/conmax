@@ -469,13 +469,13 @@ isOneToOne: false
                   ]
                 },"board_checklist_items": {
                   Row: {
-                    "assignee_id": string | null,"board_id": string,"card_id": string,"checklist_id": string,"created_at": string,"done": boolean,"id": string,"position": number,"tenant_id": string,"title": string
+                    "assignee_id": string | null,"board_id": string,"card_id": string,"checklist_id": string,"created_at": string,"done": boolean,"id": string,"position": number,"task_id": string | null,"tenant_id": string,"title": string
                   }
                   Insert: {
-                    "assignee_id"?: string | null,"board_id": string,"card_id": string,"checklist_id": string,"created_at"?: string,"done"?: boolean,"id"?: string,"position"?: number,"tenant_id"?: string,"title": string
+                    "assignee_id"?: string | null,"board_id": string,"card_id": string,"checklist_id": string,"created_at"?: string,"done"?: boolean,"id"?: string,"position"?: number,"task_id"?: string | null,"tenant_id"?: string,"title": string
                   }
                   Update: {
-                    "assignee_id"?: string | null,"board_id"?: string,"card_id"?: string,"checklist_id"?: string,"created_at"?: string,"done"?: boolean,"id"?: string,"position"?: number,"tenant_id"?: string,"title"?: string
+                    "assignee_id"?: string | null,"board_id"?: string,"card_id"?: string,"checklist_id"?: string,"created_at"?: string,"done"?: boolean,"id"?: string,"position"?: number,"task_id"?: string | null,"tenant_id"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -496,6 +496,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "board_checklists"
       referencedColumns: ["card_id","id"]
+    },{
+      foreignKeyName: "board_checklist_items_task_id_fkey"
+      columns: ["task_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "board_checklist_items_tenant_id_fkey"
       columns: ["tenant_id"]

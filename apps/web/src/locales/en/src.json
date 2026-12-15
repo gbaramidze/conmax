@@ -7971,5 +7971,15 @@
  "В проекте пока нет статей бюджета.": "This project has no budget items yet.",
  "Статья удалена из бюджета": "Item removed from the budget",
  "Добавить ещё позицию": "Add another item",
- "Видят только сотрудники компании: подрядчику и в PDF позиция не показывается.": "Visible to company staff only: not shown to the contractor or in the PDF."
+ "Видят только сотрудники компании: подрядчику и в PDF позиция не показывается.": "Visible to company staff only: not shown to the contractor or in the PDF.",
+ "Привязать задачу": "Link a task",
+ "Задача недоступна": "Task not available",
+ "Галочка ставится сама, когда задача выполнена": "Checked automatically when the task is done",
+ "Убрать из чек-листа: {{name}}": "Remove from checklist: {{name}}",
+ "Убрать из чек-листа (задача останется)": "Remove from checklist (the task stays)",
+ "Номер или название задачи": "Task number or title",
+ "Уже в чек-листе": "Already in the checklist",
+ "Не удалось загрузить задачи.": "Could not load tasks.",
+ "Задач не нашли.": "No tasks found.",
+ "Галочка поставится сама, когда задача будет выполнена. Кто задачу не видит, увидит вместо названия «Задача недоступна».": "The box is checked automatically when the task is done. Anyone who can’t see the task will see “Task not available” instead of its title."
 }
