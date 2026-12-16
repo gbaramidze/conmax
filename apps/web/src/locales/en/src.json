@@ -8010,5 +8010,19 @@
  "Процент этой работы считается из объёмов, вручную он не меняется.": "This work’s percent is calculated from quantities and cannot be changed manually.",
  "Этой работы больше нет в «Объёмах». Откройте список ещё раз.": "This work is no longer in Quantities. Open the list again.",
  "Работы созданы. Теперь задайте длительности и зависимости": "Works created. Now set durations and dependencies",
- "Места:": "Places:"
+ "Места:": "Places:",
+ "Тяните мышью — осмотреться · W A S D или стрелки — идти · Shift — быстрее · нажмите на пол — перейти туда": "Drag to look around · W A S D or arrow keys to walk · Shift to go faster · click the floor to go there",
+ "План этажа: где вы стоите и куда смотрите": "Floor plan: where you are standing and where you are looking",
+ "Нажмите на план — перейти в это место": "Click the plan to go to that spot",
+ "Браузер не разрешил полноэкранный режим": "The browser did not allow full screen",
+ "Выйти из полноэкранного режима": "Exit full screen",
+ "Выйти из полноэкранного режима (F)": "Exit full screen (F)",
+ "Во весь экран (F)": "Full screen (F)",
+ "Нажмите на пол, куда поставить человечка · Esc — отмена": "Click the floor where to place the person · Esc to cancel",
+ "Пройтись по этажу": "Walk around the floor",
+ "Человечек: перетащите на пол этажа, чтобы пройтись по нему": "Person: drag onto the floor to walk around it",
+ "Перетащите на пол этажа — и гуляйте по нему": "Drag onto the floor and walk around it",
+ "Сначала выберите этаж": "Choose a floor first",
+ "Сначала выберите этаж — потом поставьте на него человечка": "Choose a floor first, then place the person on it",
+ "Здесь встать нельзя — опустите человечка на пол этажа": "You can't stand here — drop the person onto the floor"
 }
