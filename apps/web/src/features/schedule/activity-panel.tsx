@@ -19,6 +19,7 @@ import {
   CONSTRAINT_LABELS,
   LINK_LABELS,
   LINK_SHORT,
+  shownPercent,
   type Activity,
   type ActivityPatch,
   type ConstraintType,
@@ -26,6 +27,7 @@ import {
   type ScheduleLink,
 } from '@/features/schedule/api'
 import { fmtDate } from '@/features/schedule/model'
+import { VolumeLinkBlock } from '@/features/schedule/volumes'
 import { organizationsListQuery } from '@/features/volumes/api'
 
 const NONE = '__none__'
@@ -65,7 +67,7 @@ export function ActivityPanel({
       <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-md">
         {activity && (
           <PanelBody
-            key={activity.id}
+            key={`${activity.id}:${activity.progress_method === 'volumes'}`} // связь с объёмами снята или добавлена — поле процента начинается заново
             projectId={projectId}
             a={activity}
             activities={activities}
@@ -126,6 +128,7 @@ function PanelBody({
   const preds = links.filter((l) => l.successor_id === a.id)
   const succs = links.filter((l) => l.predecessor_id === a.id)
   const isSummary = a.kind === 'summary'
+  const fromVolumes = a.progress_method === 'volumes'
 
   // группы, в которые можно переместить работу: любые, кроме неё самой и её потомков
   const groups = useMemo(() => {
@@ -312,8 +315,8 @@ function PanelBody({
                   type="number"
                   min={0}
                   max={100}
-                  disabled={!canEdit}
-                  value={percent}
+                  disabled={!canEdit || fromVolumes}
+                  value={fromVolumes ? shownPercent(a.percent_complete) : percent}
                   onChange={(e) => setPercent(e.target.value)}
                   onBlur={() => {
                     const n = Math.min(100, Math.max(0, Math.round(Number(percent) || 0)))
@@ -331,6 +334,7 @@ function PanelBody({
                 <DatePicker id="act-af" disabled={!canEdit} value={a.actual_finish ?? ''} onChange={(v) => void save({ actual_finish: v || null })} />
               </div>
             </div>
+            <VolumeLinkBlock projectId={projectId} a={a} canEdit={canEdit} />
             <p className="text-xs text-muted-foreground">{tr('Фактические даты закрепляют работу, а следующие за ней сдвигаются.')}</p>
           </fieldset>
 

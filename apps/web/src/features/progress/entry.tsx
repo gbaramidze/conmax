@@ -10,8 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { activitiesQuery, type Activity } from '@/features/schedule/api'
+import { activitiesQuery, shownPercent, type Activity } from '@/features/schedule/api'
 import { fmtDate } from '@/features/schedule/model'
+import { volumeFactText } from '@/features/schedule/volumes'
 import { addDays } from '@/features/weekly/api'
 import { decideProgress, METHOD_LABELS, progressEntriesQuery, progressErrorText, reportProgress, setProgressMethod, type ProgressEntry, type ProgressMethod } from './api'
 
@@ -126,10 +127,10 @@ function ActivityRow({ activity: a, canReport, canMethod, today, onSaved, onMeth
             <div className="h-full rounded-full bg-blue-500" style={{ width: `${a.percent_complete}%` }} />
           </div>
           <span className="text-xs tabular-nums text-muted-foreground">
-            {Math.round(a.percent_complete)}%
+            {shownPercent(a.percent_complete)}%
             {a.progress_method === 'quantity' && a.plan_quantity ? tr(' · план {{plan_quantity}} {{v2}}', { plan_quantity: a.plan_quantity, v2: a.quantity_unit ?? '' }) : ''}
           </span>
-          {canMethod && (
+          {canMethod && a.progress_method !== 'volumes' && (
             <button type="button" className="rounded p-1 text-muted-foreground hover:bg-muted" aria-label={tr('Метод ввода: {{v1}}', { v1: METHOD_LABELS[a.progress_method] })} title={tr('Метод: {{v1}}', { v1: METHOD_LABELS[a.progress_method] })} onClick={onMethod}>
               <Settings2 className="size-3.5" />
             </button>
@@ -143,7 +144,12 @@ function ActivityRow({ activity: a, canReport, canMethod, today, onSaved, onMeth
         )}
       </div>
 
-      {canReport && (
+      {a.progress_method === 'volumes' && (
+        <p className="text-xs text-muted-foreground sm:max-w-64 sm:text-right">
+          {tr('Из объёмов:')} {volumeFactText(a)}
+        </p>
+      )}
+      {canReport && a.progress_method !== 'volumes' && (
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           <DatePicker  value={date} max={today} onChange={(v) => setDate(v)} aria-label={tr('Дата записи')} className="h-9 w-36" clearable={false} />
           {(a.progress_method === 'manual' || a.progress_method === 'quantity') && (
@@ -243,7 +249,7 @@ function MethodDialog({ activity, onClose, onSaved }: { activity: Activity; onCl
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(Object.keys(METHOD_LABELS) as ProgressMethod[]).map((k) => (
+                {(Object.keys(METHOD_LABELS) as ProgressMethod[]).filter((k) => k !== 'volumes').map((k) => (
                   <SelectItem key={k} value={k}>
                     {METHOD_LABELS[k]}
                   </SelectItem>

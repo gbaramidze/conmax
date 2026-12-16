@@ -1,7 +1,7 @@
 import { tr } from '@/lib/tr'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Activity, ScheduleLink } from '@/features/schedule/api'
+import { shownPercent, type Activity, type ScheduleLink } from '@/features/schedule/api'
 import {
   barOf,
   dayOf,
@@ -343,7 +343,7 @@ export function Gantt({
                     <div
                       className={`absolute z-20 flex items-center overflow-hidden rounded ${color} ${canEdit ? 'cursor-grab' : ''} ${selectedId === a.id ? 'ring-2 ring-foreground/60' : ''} ${dragging ? 'opacity-80' : ''}`}
                       style={{ left: b.x1 + shift, width: Math.max(b.x2 - b.x1 + grow, 6), top: b.y + 8, height: ROW_H - 18 }}
-                      title={`${a.name}: ${fmtDate(a.start_date)} — ${fmtDate(a.finish_date)}${a.percent_complete > 0 ? `, ${Math.round(a.percent_complete)}%` : ''}`}
+                      title={`${a.name}: ${fmtDate(a.start_date)} — ${fmtDate(a.finish_date)}${a.percent_complete > 0 ? `, ${shownPercent(a.percent_complete)}%` : ''}`}
                       onPointerDown={(e) => startDrag(e, a, 'move')}
                       onPointerMove={moveDrag}
                       onPointerUp={() => endDrag(a)}

@@ -5040,13 +5040,13 @@ isOneToOne: false
                   ]
                 },"schedule_activities": {
                   Row: {
-                    "actual_finish": string | null,"actual_start": string | null,"calc_at": string | null,"constraint_date": string | null,"constraint_type": string,"contractor_org_id": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"discipline_id": string | null,"duration_days": number,"external_ref": string | null,"finish_date": string | null,"free_float": number | null,"id": string,"is_critical": boolean,"kind": string,"late_finish": string | null,"late_start": string | null,"location_id": string | null,"name": string,"parent_id": string | null,"percent_complete": number,"plan_quantity": number | null,"progress_method": string,"project_id": string,"quantity_unit": string | null,"responsible_id": string | null,"sort": number,"start_date": string | null,"tenant_id": string,"total_float": number | null,"updated_at": string
+                    "actual_finish": string | null,"actual_start": string | null,"calc_at": string | null,"constraint_date": string | null,"constraint_type": string,"contractor_org_id": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"discipline_id": string | null,"done_quantity": number | null,"duration_days": number,"external_ref": string | null,"finish_date": string | null,"free_float": number | null,"id": string,"is_critical": boolean,"kind": string,"late_finish": string | null,"late_start": string | null,"location_id": string | null,"name": string,"parent_id": string | null,"percent_complete": number,"plan_quantity": number | null,"progress_method": string,"project_id": string,"quantity_unit": string | null,"responsible_id": string | null,"sort": number,"start_date": string | null,"tenant_id": string,"total_float": number | null,"updated_at": string
                   }
                   Insert: {
-                    "actual_finish"?: string | null,"actual_start"?: string | null,"calc_at"?: string | null,"constraint_date"?: string | null,"constraint_type"?: string,"contractor_org_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"discipline_id"?: string | null,"duration_days"?: number,"external_ref"?: string | null,"finish_date"?: string | null,"free_float"?: number | null,"id"?: string,"is_critical"?: boolean,"kind"?: string,"late_finish"?: string | null,"late_start"?: string | null,"location_id"?: string | null,"name": string,"parent_id"?: string | null,"percent_complete"?: number,"plan_quantity"?: number | null,"progress_method"?: string,"project_id": string,"quantity_unit"?: string | null,"responsible_id"?: string | null,"sort"?: number,"start_date"?: string | null,"tenant_id": string,"total_float"?: number | null,"updated_at"?: string
+                    "actual_finish"?: string | null,"actual_start"?: string | null,"calc_at"?: string | null,"constraint_date"?: string | null,"constraint_type"?: string,"contractor_org_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"discipline_id"?: string | null,"done_quantity"?: number | null,"duration_days"?: number,"external_ref"?: string | null,"finish_date"?: string | null,"free_float"?: number | null,"id"?: string,"is_critical"?: boolean,"kind"?: string,"late_finish"?: string | null,"late_start"?: string | null,"location_id"?: string | null,"name": string,"parent_id"?: string | null,"percent_complete"?: number,"plan_quantity"?: number | null,"progress_method"?: string,"project_id": string,"quantity_unit"?: string | null,"responsible_id"?: string | null,"sort"?: number,"start_date"?: string | null,"tenant_id": string,"total_float"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "actual_finish"?: string | null,"actual_start"?: string | null,"calc_at"?: string | null,"constraint_date"?: string | null,"constraint_type"?: string,"contractor_org_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"discipline_id"?: string | null,"duration_days"?: number,"external_ref"?: string | null,"finish_date"?: string | null,"free_float"?: number | null,"id"?: string,"is_critical"?: boolean,"kind"?: string,"late_finish"?: string | null,"late_start"?: string | null,"location_id"?: string | null,"name"?: string,"parent_id"?: string | null,"percent_complete"?: number,"plan_quantity"?: number | null,"progress_method"?: string,"project_id"?: string,"quantity_unit"?: string | null,"responsible_id"?: string | null,"sort"?: number,"start_date"?: string | null,"tenant_id"?: string,"total_float"?: number | null,"updated_at"?: string
+                    "actual_finish"?: string | null,"actual_start"?: string | null,"calc_at"?: string | null,"constraint_date"?: string | null,"constraint_type"?: string,"contractor_org_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"discipline_id"?: string | null,"done_quantity"?: number | null,"duration_days"?: number,"external_ref"?: string | null,"finish_date"?: string | null,"free_float"?: number | null,"id"?: string,"is_critical"?: boolean,"kind"?: string,"late_finish"?: string | null,"late_start"?: string | null,"location_id"?: string | null,"name"?: string,"parent_id"?: string | null,"percent_complete"?: number,"plan_quantity"?: number | null,"progress_method"?: string,"project_id"?: string,"quantity_unit"?: string | null,"responsible_id"?: string | null,"sort"?: number,"start_date"?: string | null,"tenant_id"?: string,"total_float"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -5204,6 +5204,43 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "schedule_links_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"schedule_volume_links": {
+                  Row: {
+                    "activity_id": string,"created_at": string,"created_by": string | null,"location_ids": (string)[],"project_id": string,"tenant_id": string,"work_key": string
+                  }
+                  Insert: {
+                    "activity_id": string,"created_at"?: string,"created_by"?: string | null,"location_ids"?: (string)[],"project_id": string,"tenant_id": string,"work_key": string
+                  }
+                  Update: {
+                    "activity_id"?: string,"created_at"?: string,"created_by"?: string | null,"location_ids"?: (string)[],"project_id"?: string,"tenant_id"?: string,"work_key"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "schedule_volume_links_activity_id_fkey"
+      columns: ["activity_id"]
+isOneToOne: false
+      referencedRelation: "schedule_activities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "schedule_volume_links_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "schedule_volume_links_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "schedule_volume_links_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false
       referencedRelation: "tenants"
@@ -6968,6 +7005,9 @@ isOneToOne: false
 "create_schedule_baseline":
 { Args: { "p_name": string,"p_project": string,"p_reason"?: string }; Returns: string
                            },
+"create_schedule_from_volumes":
+{ Args: { "p_duration"?: number,"p_keys": (string)[],"p_project": string }; Returns: number
+                           },
 "create_signature_request":
 { Args: { "p_document": string,"p_message": string,"p_sequential": boolean,"p_signers": (string)[] }; Returns: string
                            },
@@ -7765,6 +7805,9 @@ isOneToOne: false
 "set_activity_checked":
 { Args: { "p_activity": string,"p_checked": boolean }; Returns: undefined
                            },
+"set_activity_volumes":
+{ Args: { "p_activity": string,"p_keys": (string)[],"p_locations"?: (string)[] }; Returns: undefined
+                           },
 "set_birthday":
 { Args: { "p_date": string,"p_show_year"?: boolean,"p_user": string }; Returns: undefined
                            },
@@ -8008,6 +8051,11 @@ isOneToOne: false
 "verify_signature":
 { Args: { "p_code"?: string,"p_hash"?: string }; Returns: {
               "batch_id": string,"document_id": string,"document_title": string,"file_name": string,"hash_after": string,"hash_before": string,"id": string,"marks": number,"page": number,"project_code": string,"signed_at": string,"signer_name": string,"source": string
+            }[]
+                           },
+"volume_works":
+{ Args: { "p_project": string }; Returns: {
+              "code": string,"done": number,"linked": number,"name": string,"places": number,"planned": number,"section": string,"unit": string,"work_key": string
             }[]
                            },
 "weather_places":

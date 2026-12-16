@@ -7,6 +7,7 @@ export const METHOD_LABELS = {
   quantity: tr('По объёму'),
   zero_hundred: tr('Начата / закончена'),
   fifty_fifty: tr('Начата 50% / закончена'),
+  volumes: tr('Из объёмов'),
 } as const
 export type ProgressMethod = keyof typeof METHOD_LABELS
 
@@ -86,6 +87,7 @@ export const PROGRESS_ERROR_TEXT: Record<string, string> = {
   bad_date: tr('Дата не может быть в будущем.'),
   plan_quantity_required: tr('Для этого метода укажите плановый объём.'),
   activity_not_found: tr('Работа не найдена: суммарные работы факт не принимают.'),
+  linked_to_volumes: tr('Процент этой работы считается из объёмов, вручную он не меняется.'),
   bad_method: tr('Неизвестный метод ввода.'),
   already_decided: tr('По этой записи решение уже принято.'),
   entry_not_found: tr('Запись не найдена.'),

@@ -181,6 +181,7 @@ function VolumesPage() {
       queryClient.invalidateQueries({ queryKey: ['work-items', p.id] }),
       queryClient.invalidateQueries({ queryKey: ['walks'] }),
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['schedule'] }), // процент работ графика считается из объёмов
     ])
 
   const toggleApproval = useMutation({

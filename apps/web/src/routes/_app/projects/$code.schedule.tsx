@@ -1,7 +1,7 @@
 import { tr } from '@/lib/tr'
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { CalendarCheck, ChevronsDownUp, ChevronsUpDown, Flag, FolderPlus, Layers, Plus, RefreshCw, Route as RouteIcon, Save } from 'lucide-react'
+import { CalendarCheck, ChevronsDownUp, ChevronsUpDown, Flag, FolderPlus, Layers, Plus, RefreshCw, Route as RouteIcon, Ruler, Save } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -19,6 +19,7 @@ import {
   baselinesQuery,
   createActivity,
   createBaseline,
+  createFromVolumes,
   generateByLocations,
   KIND_LABELS,
   LINK_SHORT,
@@ -26,6 +27,7 @@ import {
   recalculateSchedule,
   removeLink,
   scheduleErrorText,
+  shownPercent,
   updateActivity,
   updateLink,
   type Activity,
@@ -33,6 +35,7 @@ import {
   type ActivityPatch,
 } from '@/features/schedule/api'
 import { BaselineDialog, GenerateDialog, NewActivityDialog } from '@/features/schedule/dialogs'
+import { CreateFromVolumesDialog } from '@/features/schedule/volumes'
 import { Gantt } from '@/features/schedule/gantt'
 import { buildRows, calendarFromSettings, dayOf, fmtDate, groupIds, makeScale, todayDay, type Zoom } from '@/features/schedule/model'
 import { PageSkeleton } from '@/components/page-skeleton'
@@ -102,7 +105,7 @@ function SchedulePage() {
   const [criticalOnly, setCriticalOnly] = useState(false)
   const [baselineId, setBaselineId] = useState<string>(NO_BASELINE)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<{ type: 'new'; kind: ActivityKind } | { type: 'generate' } | { type: 'baseline' } | null>(null)
+  const [dialog, setDialog] = useState<{ type: 'new'; kind: ActivityKind } | { type: 'generate' } | { type: 'volumes' } | { type: 'baseline' } | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (search.create && canEdit) setDialog(search.create === 'generate' ? { type: 'generate' } : { type: 'new', kind: 'task' })
@@ -217,7 +220,7 @@ function SchedulePage() {
         fmtDate(a.finish_date),
         a.total_float ?? '',
         a.is_critical ? tr('да') : '',
-        Math.round(a.percent_complete),
+        shownPercent(a.percent_complete),
         preds,
       ]
     })
@@ -237,6 +240,8 @@ function SchedulePage() {
               <FolderPlus />{tr('Группа')}</Button>
             <Button variant="outline" onClick={() => setDialog({ type: 'generate' })}>
               <Layers />{tr('По этажам')}</Button>
+            <Button variant="outline" onClick={() => setDialog({ type: 'volumes' })}>
+              <Ruler />{tr('Из объёмов')}</Button>
           </div>
         )}
       </div>
@@ -312,6 +317,8 @@ function SchedulePage() {
                 <Plus />{tr('Добавить работу')}</Button>
               <Button variant="outline" onClick={() => setDialog({ type: 'generate' })}>
                 <Layers />{tr('Создать по этажам')}</Button>
+              <Button variant="outline" onClick={() => setDialog({ type: 'volumes' })}>
+                <Ruler />{tr('Создать из объёмов')}</Button>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">{tr('Работы добавляет руководитель проекта или ПТО.')}</p>
@@ -389,6 +396,17 @@ function SchedulePage() {
           onClose={() => setDialog(null)}
           onGenerate={async (v) => {
             const ok = await run(() => generateByLocations({ projectId: p.id, ...v }), tr('Не удалось создать работы.'), tr('Работы по этажам созданы'))
+            if (ok) setDialog(null)
+          }}
+        />
+      )}
+      {dialog?.type === 'volumes' && (
+        <CreateFromVolumesDialog
+          projectId={p.id}
+          busy={busy}
+          onClose={() => setDialog(null)}
+          onCreate={async (v) => {
+            const ok = await run(() => createFromVolumes({ projectId: p.id, ...v }), tr('Не удалось создать работы.'), tr('Работы созданы. Теперь задайте длительности и зависимости'))
             if (ok) setDialog(null)
           }}
         />

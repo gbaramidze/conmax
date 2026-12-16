@@ -38,8 +38,10 @@ export interface Activity {
   actual_start: string | null
   actual_finish: string | null
   external_ref: string | null
-  progress_method: 'manual' | 'quantity' | 'zero_hundred' | 'fifty_fifty'
+  /** volumes — процент считает база по факту из «Объёмов», вручную он не меняется */
+  progress_method: 'manual' | 'quantity' | 'zero_hundred' | 'fifty_fifty' | 'volumes'
   plan_quantity: number | null
+  done_quantity: number | null
   quantity_unit: string | null
   start_date: string | null
   finish_date: string | null
@@ -59,8 +61,11 @@ export interface ScheduleLink {
   lag_days: number
 }
 
+/** Процент для показа: 99,6% — это ещё не «100%». */
+export const shownPercent = (p: number) => (p < 100 ? Math.min(99, Math.round(p)) : 100)
+
 const ACTIVITY_COLUMNS =
-  'id, parent_id, sort, kind, name, duration_days, constraint_type, constraint_date, discipline_id, location_id, contractor_org_id, responsible_id, percent_complete, actual_start, actual_finish, external_ref, progress_method, plan_quantity, quantity_unit, start_date, finish_date, late_start, late_finish, total_float, free_float, is_critical, calc_at'
+  'id, parent_id, sort, kind, name, duration_days, constraint_type, constraint_date, discipline_id, location_id, contractor_org_id, responsible_id, percent_complete, actual_start, actual_finish, external_ref, progress_method, plan_quantity, done_quantity, quantity_unit, start_date, finish_date, late_start, late_finish, total_float, free_float, is_critical, calc_at'
 
 export const activitiesQuery = (projectId: string) =>
   queryOptions({
@@ -139,6 +144,9 @@ export const SCHEDULE_ERROR_TEXT: Record<string, string> = {
   schedule_not_calculated: tr('Сначала пересчитайте график.'),
   name_required: tr('Укажите название.'),
   location_required: tr('Выберите хотя бы одно место.'),
+  percent_from_volumes: tr('Процент этой работы считается из объёмов, вручную он не меняется.'),
+  linked_to_volumes: tr('Процент этой работы считается из объёмов, вручную он не меняется.'),
+  volume_work_not_found: tr('Этой работы больше нет в «Объёмах». Откройте список ещё раз.'),
   '23505': tr('Такая связь уже есть.'),
 }
 
@@ -274,6 +282,59 @@ export async function generateByLocations(input: {
     p_parent: input.parentId ?? undefined,
     p_discipline: input.disciplineId ?? undefined,
   })
+  if (error) fail(error)
+  return data as number
+}
+
+// ---------------------------------------------------------------------------
+// Связь с «Объёмами»
+// ---------------------------------------------------------------------------
+/** Работа из «Объёмов» целиком (все её этажи); done — подтверждённый факт без перевыполнения. */
+export interface VolumeWork {
+  work_key: string
+  code: string | null
+  name: string
+  section: string | null
+  unit: string
+  places: number
+  planned: number
+  done: number
+  linked: number
+}
+
+export const volumeWorksQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: ['schedule', 'volume-works', projectId],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('volume_works', { p_project: projectId })
+      if (error) throw error
+      return (data as unknown as VolumeWork[]).map((w) => ({ ...w, planned: Number(w.planned), done: Number(w.done) }))
+    },
+  })
+
+export interface VolumeLink {
+  work_key: string
+  location_ids: string[]
+}
+
+export const volumeLinksQuery = (activityId: string) =>
+  queryOptions({
+    queryKey: ['schedule', 'volume-links', activityId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('schedule_volume_links').select('work_key, location_ids').eq('activity_id', activityId).order('work_key')
+      if (error) throw error
+      return data as VolumeLink[]
+    },
+  })
+
+/** Пустой список работ снимает связь. */
+export async function setActivityVolumes(activityId: string, keys: string[], locationIds: string[]) {
+  const { error } = await supabase.rpc('set_activity_volumes', { p_activity: activityId, p_keys: keys, p_locations: locationIds })
+  if (error) fail(error)
+}
+
+export async function createFromVolumes(input: { projectId: string; keys: string[]; durationDays: number }): Promise<number> {
+  const { data, error } = await supabase.rpc('create_schedule_from_volumes', { p_project: input.projectId, p_keys: input.keys, p_duration: input.durationDays })
   if (error) fail(error)
   return data as number
 }
