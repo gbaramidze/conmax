@@ -1,8 +1,8 @@
 import { tr } from '@/lib/tr'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { AlertTriangle, Box, Building2, Check, ChevronDown, ChevronUp, DoorOpen, Layers, Link2, ListChecks, Loader2, MoreHorizontal, NotebookPen, Search, Upload } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, Box, Building2, Check, ChevronDown, ChevronUp, DoorOpen, Layers, Link2, ListChecks, Loader2, Maximize2, Minimize2, MoreHorizontal, NotebookPen, PersonStanding, Search, Upload } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { cn } from '@/lib/utils'
@@ -26,7 +26,7 @@ import {
   type ModelStorey,
   type PreparePhase,
 } from '@/features/model/api'
-import type { ViewerFloor } from '@/features/model/building-viewer'
+import type { ViewerFloor, WalkHandle } from '@/features/model/building-viewer'
 import { myPermissionsQuery, projectByCodeQuery } from '@/features/projects/api'
 import { PageSkeleton } from '@/components/page-skeleton'
 
@@ -88,6 +88,23 @@ function ModelPage() {
   const file = useQuery(modelFileQuery(model?.storage_key))
   const [ready, setReady] = useState(false)
   const [mappingOpen, setMappingOpen] = useState(false)
+  // прогулка по этажу: человечка ставят на пол — камера встаёт на высоту глаз
+  const walkRef = useRef<WalkHandle | null>(null)
+  const viewerBox = useRef<HTMLDivElement>(null)
+  const [walking, setWalking] = useState(false)
+  const [placing, setPlacing] = useState(false)
+  // во весь экран — вся страница модели (лифт, дом, панель этажа), браузерный Esc возвращает обратно
+  const pageRef = useRef<HTMLDivElement>(null)
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement && document.fullscreenElement === pageRef.current)
+    document.addEventListener('fullscreenchange', on)
+    return () => document.removeEventListener('fullscreenchange', on)
+  }, [])
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void pageRef.current?.requestFullscreen?.().catch(() => toast.message(tr('Браузер не разрешил полноэкранный режим')))
+  }
   const colorMode: ColorMode = search.color ?? 'none'
 
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows])
@@ -142,10 +159,23 @@ function ModelPage() {
     const since = performance.now()
     const onKey = (e: KeyboardEvent) => {
       if (e.timeStamp < since) return
+      if (e.code === 'KeyF' && !document.querySelector('[role=dialog]')) {
+        e.preventDefault()
+        toggleFull()
+        return
+      }
+      // на прогулке клавишами управляет сам человечек (стрелки — шаги, Esc — выход)
+      if (walking) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
       if (document.querySelector('[role=dialog]')) return
+      if (e.key === 'Escape' && placing) {
+        e.preventDefault()
+        setPlacing(false)
+        walkRef.current?.clearPreview()
+        return
+      }
       if (e.key === 'Escape' && selectedGid) {
         e.preventDefault()
         select(null)
@@ -162,7 +192,7 @@ function ModelPage() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [floors, selectedGid])
+  }, [floors, selectedGid, walking, placing])
 
   const qc = useQueryClient()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -257,7 +287,7 @@ function ModelPage() {
     loc ? rows.filter((r) => r.parent_id === loc.id).sort((a, b) => orderKey(a) - orderKey(b) || a.code.localeCompare(b.code, undefined, { numeric: true })) : []
 
   return (
-    <div className="-mx-4 -mb-24 -mt-5 flex h-[calc(100svh-3.5rem-4rem)] min-h-[26rem] flex-col overflow-hidden sm:-mx-6 lg:-mx-8 lg:-mb-10 lg:-mt-6 lg:h-[calc(100svh-3.5rem)]">
+    <div ref={pageRef} className="-mx-4 -mb-24 -mt-5 flex bg-background h-[calc(100svh-3.5rem-4rem)] min-h-[26rem] flex-col overflow-hidden sm:-mx-6 lg:-mx-8 lg:-mb-10 lg:-mt-6 lg:h-[calc(100svh-3.5rem)]">
       {/* ───── верхняя строка: вид, окраска, переход, меню ───── */}
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-2 sm:px-4">
         <h1 className="mr-1 flex items-center gap-2 text-base font-semibold">
@@ -284,6 +314,9 @@ function ModelPage() {
         </div>
         <FloorSearch rows={rows} floors={floors} onFloor={(gid) => select(gid)} code={code} />
         <div className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="icon" onClick={toggleFull} aria-label={full ? tr('Выйти из полноэкранного режима') : tr('Во весь экран')} title={full ? tr('Выйти из полноэкранного режима (F)') : tr('Во весь экран (F)')}>
+            {full ? <Minimize2 /> : <Maximize2 />}
+          </Button>
           {selected && (
             <Button variant="outline" size="sm" onClick={() => select(null)}>
               <Building2 />
@@ -354,10 +387,25 @@ function ModelPage() {
         </nav>
 
         {/* ───── сам дом ───── */}
-        <div className="relative min-h-0 flex-1 bg-gradient-to-b from-sky-50 to-slate-100 dark:from-slate-900 dark:to-slate-950">
+        <div ref={viewerBox} className="relative min-h-0 flex-1 bg-gradient-to-b from-sky-50 to-slate-100 dark:from-slate-900 dark:to-slate-950">
           {file.data ? (
             <Suspense fallback={null}>
-              <BuildingViewer buffer={file.data} floors={viewerFloors} selected={selectedGid} onSelect={(gid) => select(gid)} onReady={() => setReady(true)} />
+              <BuildingViewer
+                buffer={file.data}
+                floors={viewerFloors}
+                selected={selectedGid}
+                onSelect={(gid) => select(gid)}
+                onReady={() => setReady(true)}
+                walkRef={walkRef}
+                placing={placing}
+                onWalkChange={(w) => {
+                  setWalking(w)
+                  setPlacing(false)
+                }}
+                onWalkFloor={(gid) => {
+                  if (floors.some((f) => f.storey.gid === gid)) select(gid)
+                }}
+              />
             </Suspense>
           ) : null}
           {(!ready || file.isLoading) && !file.isError && (
@@ -369,7 +417,24 @@ function ModelPage() {
             </div>
           )}
           {file.isError && <p className="absolute inset-0 grid place-items-center text-sm text-destructive">{tr('Не удалось скачать модель')}</p>}
-          {colorMode !== 'none' && <Legend mode={colorMode} />}
+          {colorMode !== 'none' && !walking && <Legend mode={colorMode} />}
+          {ready && !walking && (
+            <Pegman
+              enabled={!!selected}
+              placing={placing}
+              onPlacing={(on) => {
+                setPlacing(on)
+                if (!on) walkRef.current?.clearPreview()
+              }}
+              walkRef={walkRef}
+              area={viewerBox}
+            />
+          )}
+          {placing && !walking && (
+            <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm">
+              {tr('Нажмите на пол, куда поставить человечка · Esc — отмена')}
+            </p>
+          )}
           {!selected && ready && (
             <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-background/85 px-3 py-1 text-xs text-muted-foreground shadow-sm max-sm:hidden">
               {tr('Нажмите на этаж в доме или в списке · ↑ ↓ — соседний этаж · колёсико — ближе')}
@@ -378,7 +443,7 @@ function ModelPage() {
         </div>
 
         {/* ───── выбранный этаж ───── */}
-        {selected && <FloorPanel floor={selected} rooms={roomsOf(selected.loc)} code={code} spaces={model.spaces} floors={floors} onSelect={select} />}
+        {selected && !(walking && full) && <FloorPanel floor={selected} rooms={roomsOf(selected.loc)} code={code} spaces={model.spaces} floors={floors} onSelect={select} walking={walking} onWalk={() => setPlacing(true)} />}
       </div>
 
       {phase && <UploadProgress {...phase} />}
@@ -436,7 +501,25 @@ function UploadProgress({ phase, done, name }: { phase: PreparePhase | 'upload';
   )
 }
 
-function FloorPanel({ floor, rooms, code, spaces, floors, onSelect }: { floor: Floor; rooms: LocationRow[]; code: string; spaces: number; floors: Floor[]; onSelect: (gid: string) => void }) {
+function FloorPanel({
+  floor,
+  rooms,
+  code,
+  spaces,
+  floors,
+  onSelect,
+  walking,
+  onWalk,
+}: {
+  floor: Floor
+  rooms: LocationRow[]
+  code: string
+  spaces: number
+  floors: Floor[]
+  onSelect: (gid: string) => void
+  walking: boolean
+  onWalk: () => void
+}) {
   const i = floors.findIndex((f) => f.storey.gid === floor.storey.gid)
   const up = i > 0 ? floors[i - 1] : undefined
   const down = i >= 0 && i < floors.length - 1 ? floors[i + 1] : undefined
@@ -461,6 +544,13 @@ function FloorPanel({ floor, rooms, code, spaces, floors, onSelect }: { floor: F
           </button>
         </div>
       </div>
+
+      {!walking && (
+        <Button variant="outline" className="w-full" onClick={onWalk}>
+          <PersonStanding />
+          {tr('Пройтись по этажу')}
+        </Button>
+      )}
 
       {floor.loc ? (
         <>
@@ -503,6 +593,97 @@ function FloorPanel({ floor, rooms, code, spaces, floors, onSelect }: { floor: F
         <p className="text-sm text-muted-foreground">{tr('Этот этаж модели не связан с этажом структуры, поэтому задач и номеров здесь нет.')}</p>
       )}
     </aside>
+  )
+}
+
+/**
+ * Человечек, как в Google Street View: тянете его на пол выбранного этажа — встаёте там и гуляете.
+ * Просто нажатие включает режим «нажмите на пол, куда поставить».
+ */
+function Pegman({
+  enabled,
+  placing,
+  onPlacing,
+  walkRef,
+  area,
+}: {
+  enabled: boolean
+  placing: boolean
+  onPlacing: (on: boolean) => void
+  walkRef: RefObject<WalkHandle | null>
+  area: RefObject<HTMLDivElement | null>
+}) {
+  const [drag, setDrag] = useState<{ x: number; y: number; ok: boolean } | null>(null)
+  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const raf = useRef(0)
+  const inside = (x: number, y: number) => {
+    const r = area.current?.getBoundingClientRect()
+    return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+  }
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={placing}
+        aria-label={tr('Человечек: перетащите на пол этажа, чтобы пройтись по нему')}
+        title={enabled ? tr('Перетащите на пол этажа — и гуляйте по нему') : tr('Сначала выберите этаж')}
+        className={cn(
+          'absolute bottom-3 right-3 z-10 grid size-12 touch-none place-items-center rounded-full border-2 shadow-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+          placing ? 'border-primary bg-primary text-primary-foreground' : 'border-background bg-amber-400 text-amber-950 hover:bg-amber-300',
+          !enabled && 'opacity-60',
+          drag && 'opacity-30',
+        )}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          start.current = { x: e.clientX, y: e.clientY, moved: false }
+        }}
+        onPointerMove={(e) => {
+          const s = start.current
+          if (!s || !enabled) return
+          if (!s.moved && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 6) return
+          s.moved = true
+          const { clientX: x, clientY: y } = e
+          cancelAnimationFrame(raf.current)
+          raf.current = requestAnimationFrame(() => {
+            const ok = inside(x, y) && !!walkRef.current?.preview(x, y)
+            if (!inside(x, y)) walkRef.current?.clearPreview()
+            setDrag({ x, y, ok })
+          })
+        }}
+        onPointerUp={(e) => {
+          const s = start.current
+          start.current = null
+          cancelAnimationFrame(raf.current)
+          setDrag(null)
+          if (!s) return
+          if (!s.moved) {
+            if (!enabled) toast.message(tr('Сначала выберите этаж — потом поставьте на него человечка'))
+            else onPlacing(!placing)
+            return
+          }
+          walkRef.current?.clearPreview()
+          if (!inside(e.clientX, e.clientY)) return
+          if (!walkRef.current?.place(e.clientX, e.clientY)) toast.message(tr('Здесь встать нельзя — опустите человечка на пол этажа'))
+        }}
+        onPointerCancel={() => {
+          start.current = null
+          setDrag(null)
+          walkRef.current?.clearPreview()
+        }}
+      >
+        <PersonStanding className="size-6" />
+      </button>
+      {drag && (
+        <div
+          className={cn('pointer-events-none fixed z-50 grid size-12 -translate-x-1/2 -translate-y-full place-items-center rounded-full border-2 border-background shadow-lg', drag.ok ? 'bg-amber-400 text-amber-950' : 'bg-muted text-muted-foreground')}
+          style={{ left: drag.x, top: drag.y }}
+          aria-hidden
+        >
+          <PersonStanding className="size-6" />
+        </div>
+      )}
+    </>
   )
 }
 
