@@ -73,6 +73,13 @@ export const PRIORITIES: Priority[] = ['normal', 'urgent', 'critical']
 export const PRIORITY_LABELS: Record<Priority, string> = { normal: tr('Обычный'), urgent: tr('Срочно'), critical: tr('Критично') }
 
 export type PlaceMode = 'project' | 'floors' | 'rooms' | 'room_type' | 'area'
+export const PLACE_MODES: { value: PlaceMode; label: string }[] = [
+  { value: 'project', label: tr('Весь проект') },
+  { value: 'floors', label: tr('Этажи') },
+  { value: 'rooms', label: tr('Помещения') },
+  { value: 'room_type', label: tr('Тип номера') },
+  { value: 'area', label: tr('Зона или система') },
+]
 export interface PlaceValue {
   mode: PlaceMode
   ids?: string[]

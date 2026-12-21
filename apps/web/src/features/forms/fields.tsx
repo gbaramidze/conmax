@@ -15,7 +15,7 @@ import { disciplinesQuery, flattenDisciplines } from '@/features/disciplines/api
 import { FileKindBadge } from '@/features/documents/file-kind'
 import { roomSpecsQuery, roomTypesQuery } from '@/features/ffe/api'
 import { floorDutiesQuery, formBudgetQuery, formSuggestQuery, pickedToFiles, uploadFormFile, type FormFile } from '@/features/forms/api'
-import { PRIORITIES, PRIORITY_LABELS, type Answers, type FormField, type FormSchema, type PlaceMode, type PlaceValue, type RecipientsValue } from '@/features/forms/schema'
+import { PLACE_MODES, PRIORITIES, PRIORITY_LABELS, type Answers, type FormField, type FormSchema, type PlaceValue, type RecipientsValue } from '@/features/forms/schema'
 import { flattenTree, locationsQuery, type LocationRow } from '@/features/locations/api'
 import { LocationTreeSelect } from '@/features/locations/location-tree-select'
 import { projectMembersQuery, projectRolesQuery } from '@/features/projects/api'
@@ -129,14 +129,6 @@ export function FloorPicker({ projectId, value, onChange }: { projectId: string;
     </div>
   )
 }
-
-const PLACE_MODES: { value: PlaceMode; label: string }[] = [
-  { value: 'project', label: tr('Весь проект') },
-  { value: 'floors', label: tr('Этажи') },
-  { value: 'rooms', label: tr('Помещения') },
-  { value: 'room_type', label: tr('Тип номера') },
-  { value: 'area', label: tr('Зона или система') },
-]
 
 function PlaceInput({ projectId, value, onChange }: { projectId: string; value: PlaceValue | undefined; onChange: (v: PlaceValue) => void }) {
   const { data: types } = useQuery({ ...roomTypesQuery(projectId), enabled: value?.mode === 'room_type' })

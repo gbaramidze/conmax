@@ -11,6 +11,7 @@ import { ActivityFeed } from '@/features/activity/activity-feed'
 import { AttachmentThumb } from '@/features/activity/attachment-thumb'
 import { meQuery } from '@/features/auth/api'
 import { orgOverviewQuery } from '@/features/contractors/api'
+import { locationsQuery } from '@/features/locations/api'
 import { FormAnswers, useAnswerText } from '@/features/forms/answers'
 import {
   deleteForm,
@@ -320,7 +321,8 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
     setPrinting(true)
     try {
       const { buildFormPdf } = await import('@/features/forms/pdf')
-      const blob = await buildFormPdf({ record: r, projectName, projectCode: code, text, recipients: recipientNames })
+      const locations = await queryClient.ensureQueryData(locationsQuery(projectId))
+      const blob = await buildFormPdf({ locations, record: r, projectName, projectCode: code, text, recipients: recipientNames })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
