@@ -1,316 +1,419 @@
 import { FORM_STATUSES, type FormRecord } from '@/features/forms/api'
-import { visibleFields } from '@/features/forms/answers'
-import { PLACE_MODES, type FormField, type PlaceValue } from '@/features/forms/schema'
+import { PLACE_MODES, PRIORITIES, PRIORITY_LABELS, type FormField, type PlaceMode, type PlaceValue } from '@/features/forms/schema'
 import { orderKey, type LocationRow } from '@/features/locations/api'
 import { currentLocale } from '@/lib/i18n'
 import { createPdfKit, rgb, type Rgb } from '@/lib/pdf-kit'
 import { tr, trData } from '@/lib/tr'
 
-// Вид бланка повторяет слайд «Site Instruction FORM» из презентации заказчика: альбомный A4, две колонки, сетка этажей.
-const W = 841.89
-const H = 595.28
-const EDGE = 32
-const CARD = { x: EDGE, top: 56, w: W - EDGE * 2, bottom: H - 40 }
-const BAND = 30
-const PAD = 18
-const GAP = 14
-const RIGHT_W = 288
-const LEFT = { x: CARD.x + PAD, w: CARD.w - PAD * 2 - GAP - RIGHT_W }
-const RIGHT = { x: LEFT.x + LEFT.w + GAP, w: RIGHT_W }
-const TOP = CARD.top + BAND + 12
-const BOTTOM = CARD.bottom - 12
+// Бланк повторяет образец заказчика «PMP Site Instruction A4»: размеры, цвета и порядок разделов взяты из него.
+// Ответы впечатываются в клетки, выбранное отмечено галочкой, пустые клетки остаются для записи от руки.
+const W = 595.28
+const H = 841.89
+const X = 30
+const CW = W - X * 2
+/** Ниже — примечание и номер листа */
+const BOTTOM = 802
+const TOP = 27
 
-const BRONZE = rgb(166, 124, 77)
-const GOLD = rgb(214, 171, 121)
-const DARK = rgb(47, 51, 55)
-const BLUE = rgb(53, 86, 122)
-const TEXT = rgb(38, 50, 65)
-const LABEL = rgb(91, 101, 115)
-const PAPER = rgb(244, 246, 248)
-const BOX = rgb(243, 245, 247)
-const CELL = rgb(229, 234, 238)
-const EDGE_LINE = rgb(200, 207, 216)
+const DARK = rgb(48, 55, 61)
+const BRONZE = rgb(168, 123, 85)
+const SAND = rgb(211, 183, 159)
+const BLUE = rgb(54, 87, 121)
+const BAND = rgb(233, 237, 241)
+const LINE = rgb(210, 215, 219)
+const TICK = rgb(135, 145, 154)
+const FOOT = rgb(89, 99, 111)
 const WHITE = rgb(255, 255, 255)
-
-/** Эти блоки стоят в правой колонке, как в образце; остальные идут слева в порядке формы. */
-const RIGHT_SIDE = new Set(['priority', 'due', 'discipline'])
 
 /** Заглавные буквы — кроме грузинских: у них другой набор знаков, которого в шрифте нет. */
 const caps = (s: string) => (/[\u10a0-\u10ff]/.test(s) ? s : s.toUpperCase())
 
-interface Column {
-  x: number
-  w: number
-  page: number
-  y: number
-}
+const PLACE_NAMES: Partial<Record<PlaceMode, string>> = { floors: tr('Выбранные этажи'), rooms: tr('Отдельные помещения'), area: tr('Зона или участок') }
 
-interface FloorGrid {
-  title: string
-  cells: { label: string; on: boolean }[]
+interface Tick {
+  label: string
+  on: boolean
 }
 
 /** Этажи проекта по корпусам и какие из них выбраны. Помещение отмечает свой этаж. */
-function floorGrids(place: PlaceValue | undefined, record: Pick<FormRecord, 'whole_project' | 'location_ids'>, rows: LocationRow[]): FloorGrid[] {
-  if (!place || place.mode === 'area') return []
+function floorGrids(record: Pick<FormRecord, 'whole_project' | 'location_ids'>, rows: LocationRow[]): { title: string; cells: Tick[] }[] {
   const picked = rows.filter((r) => record.location_ids.includes(r.id)).map((r) => r.path)
   const byId = new Map(rows.map((r) => [r.id, r]))
   const groups = new Map<string | null, LocationRow[]>()
   for (const r of rows) if (r.kind === 'floor') groups.set(r.parent_id, [...(groups.get(r.parent_id) ?? []), r])
   const on = (f: LocationRow) => record.whole_project || picked.some((p) => p === f.path || p.startsWith(`${f.path}.`) || f.path.startsWith(`${p}.`))
   const grids = [...groups.entries()].map(([parent, floors]) => ({
-    title: trData(byId.get(parent ?? '')?.name),
-    cells: floors
-      .sort((a, b) => orderKey(a) - orderKey(b))
-      .map((f) => ({ label: /^F0*\d+$/.test(f.code) ? String(Number(f.code.slice(1))) : f.code, on: on(f) })),
+    title: groups.size > 1 ? trData(byId.get(parent ?? '')?.name) : '',
+    cells: floors.sort((a, b) => orderKey(a) - orderKey(b)).map((f) => ({ label: /^F0*\d+$/.test(f.code) ? String(Number(f.code.slice(1))) : f.code, on: on(f) })),
   }))
+  // несколько корпусов: печатаем только те, которых форма касается
   const touched = grids.filter((g) => g.cells.some((c) => c.on))
-  // корпуса, которых форма не касается, на бланке не нужны
-  return (touched.length ? touched : []).map((g) => ({ ...g, title: groups.size > 1 ? g.title : '' }))
+  return touched.length ? touched : grids.length === 1 ? grids : []
 }
 
-/** Заполненная форма на A4. Можно распечатать и повесить на этаже. */
-export async function buildFormPdf(input: {
+/** Виды вложений по именам файлов */
+function fileKinds(names: string[]): Tick[] {
+  const kind = (n: string) =>
+    /sketch|эскиз|скетч|ესკიზ/i.test(n) ? 'sketch' : /\.pdf$/i.test(n) ? 'pdf' : /\.(dwg|dxf)$/i.test(n) ? 'dwg' : /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(n) ? 'photo' : 'other'
+  const has = new Set(names.map(kind))
+  return [
+    { label: 'PDF', on: has.has('pdf') },
+    { label: 'DWG', on: has.has('dwg') },
+    { label: tr('Фото'), on: has.has('photo') },
+    { label: tr('Эскиз'), on: has.has('sketch') },
+    { label: tr('Другое'), on: has.has('other') },
+  ]
+}
+
+export interface FormPdfInput {
   record: FormRecord
   projectName: string
   projectCode: string
   text: (f: FormField, v: unknown) => string
-  recipients: string[]
   locations: LocationRow[]
-}): Promise<Blob> {
+  /** Должность автора в проекте */
+  authorRole: string
+  /** Должности, которые получают форму всегда */
+  mandatory: string[]
+  /** Подрядчики проекта: отмечены те, кому форма направлена */
+  contractors: Tick[]
+  /** Остальные получатели поимённо */
+  others: string[]
+}
+
+/** Заполненная форма на A4. Можно распечатать и повесить на этаже. */
+export async function buildFormPdf(input: FormPdfInput): Promise<Blob> {
   const { record: r } = input
   const { pdf, toRuns, widthOf, wrap, fit, color } = await createPdfKit()
-  const pages: ReturnType<typeof pdf.addPage>[] = []
   let page!: ReturnType<typeof pdf.addPage>
+  let y = TOP
+  /** Плотный вид: клетки ниже — когда бланк иначе не помещается на лист */
+  let tight = false
 
   const text = (s: string, x: number, top: number, size: number, o: { bold?: boolean; color?: Rgb } = {}) => {
     let cx = x
     for (const run of toRuns(s, !!o.bold)) {
-      page.drawText(run.text, { x: cx, y: H - top - size * 0.8, size, font: run.font, color: color(o.color ?? TEXT) })
+      page.drawText(run.text, { x: cx, y: H - top - size * 0.8, size, font: run.font, color: color(o.color ?? DARK) })
       cx += run.font.widthOfTextAtSize(run.text, size)
     }
   }
-  const rect = (x: number, top: number, w: number, h: number, fill: Rgb, border?: Rgb) =>
-    page.drawRectangle({ x, y: H - top - h, width: w, height: h, color: color(fill), ...(border ? { borderColor: color(border), borderWidth: 0.6 } : {}) })
-  const rule = (x: number, top: number, w: number, c: Rgb) => page.drawLine({ start: { x, y: H - top }, end: { x: x + w, y: H - top }, thickness: 0.7, color: color(c) })
-
-  const name = trData(r.template_name)
-  const status = FORM_STATUSES[r.status]
-  const frame = () => {
+  const fill = (x: number, top: number, w: number, h: number, c: Rgb) => page.drawRectangle({ x, y: H - top - h, width: w, height: h, color: color(c) })
+  const frame = (x: number, top: number, w: number, h: number) => page.drawRectangle({ x, y: H - top - h, width: w, height: h, borderColor: color(LINE), borderWidth: 1 })
+  const line = (x1: number, y1: number, x2: number, y2: number, c: Rgb, thickness: number) =>
+    page.drawLine({ start: { x: x1, y: H - y1 }, end: { x: x2, y: H - y2 }, thickness, color: color(c) })
+  const newPage = () => {
     page = pdf.addPage([W, H])
-    pages.push(page)
-    rect(0, 0, W, H, PAPER)
-    rect(0, 0, W, 8, BRONZE)
-    const title = `${name}  ${r.key ?? ''}`.trim()
-    const shownTitle = fit(title, 17, CARD.w * 0.55)
-    text(shownTitle, CARD.x + CARD.w - widthOf(shownTitle, 17), 24, 17, { color: rgb(17, 24, 39) })
-    text(fit(`${caps(input.projectName)}  /  PROJECT MANAGEMENT`, 8.5, CARD.w * 0.42, true), CARD.x, 29, 8.5, { bold: true, color: BRONZE })
-    rect(CARD.x, CARD.top, CARD.w, CARD.bottom - CARD.top, WHITE, EDGE_LINE)
-    rect(CARD.x, CARD.top, CARD.w, BAND, DARK)
-    const st = caps(status)
-    text(st, CARD.x + CARD.w - 14 - widthOf(st, 9, true), CARD.top + 10.5, 9, { bold: true, color: WHITE })
-    text(fit(`PMP  /  PROJECT MANAGEMENT PLATFORM     •     ${caps(name)}`, 11, CARD.w - 60 - widthOf(st, 9, true), true), CARD.x + 14, CARD.top + 9.5, 11, { bold: true, color: GOLD })
+    y = TOP
   }
-  frame()
-
-  const left: Column = { ...LEFT, page: 0, y: TOP }
-  const right: Column = { ...RIGHT, page: 0, y: TOP }
-  const go = (c: Column) => {
-    page = pages[c.page]
-  }
-  /** Место под блок высотой h; не хватает — та же колонка на следующем листе. */
-  const ensure = (c: Column, h: number) => {
-    if (c.y + h > BOTTOM && c.y > TOP) {
-      c.page++
-      c.y = TOP
-      if (!pages[c.page]) frame()
-    }
-    go(c)
+  const ensure = (h: number) => {
+    if (y + h > BOTTOM) newPage()
   }
 
-  const SIZE = 10
-  const LH = 13.5
-  /** Подпись и значение в рамке. Длинный текст продолжается на следующем листе. */
-  const box = (c: Column, label: string, value: string, x = c.x, w = c.w, minLines = 1) => {
-    let lines = wrap(value || '—', SIZE, w - 16)
-    ensure(c, 12 + LH * Math.min(Math.max(lines.length, minLines), 3) + 10)
-    let head: string | null = label
-    while (lines.length || head !== null) {
-      if (head !== null) {
-        text(fit(head, 8, w, true), x, c.y, 8, { bold: true, color: LABEL })
-        c.y += 12
+  /** Квадрат с галочкой */
+  const tick = (x: number, top: number, size: number, on: boolean) => {
+    if (on) fill(x, top, size, size, BLUE)
+    page.drawRectangle({ x, y: H - top - size, width: size, height: size, borderColor: color(on ? BLUE : TICK), borderWidth: 1 })
+    if (!on) return
+    line(x + size * 0.2, top + size * 0.52, x + size * 0.42, top + size * 0.75, WHITE, 1.3)
+    line(x + size * 0.42, top + size * 0.75, x + size * 0.82, top + size * 0.26, WHITE, 1.3)
+  }
+  /** Ряд отметок; не поместились — следующая строка. */
+  const ticks = (items: Tick[]) => {
+    let x = 38
+    for (const it of items) {
+      const label = fit(it.label, 8.2, CW - 40, it.on)
+      const w = 14 + widthOf(label, 8.2, it.on)
+      if (x > 38 && x + w > X + CW - 6) {
+        x = 38
+        y += 15
+        ensure(15)
       }
-      const n = Math.max(1, Math.min(lines.length, Math.floor((BOTTOM - c.y - 10) / LH)))
-      const part = lines.slice(0, n)
-      lines = lines.slice(n)
-      const h = Math.max(part.length, head !== null ? minLines : 1) * LH + 9
-      rect(x, c.y, w, h, BOX, EDGE_LINE)
-      part.forEach((ln, i) => text(ln, x + 8, c.y + 5.5 + i * LH, SIZE))
-      c.y += h + 9
-      head = null
-      if (lines.length) ensure(c, BOTTOM)
+      tick(x, y, 9, it.on)
+      text(label, x + 14, y, 8.2, { bold: it.on })
+      x += w + 13
     }
+    y += 9
   }
-  /** Два поля в ряд; если значение длинное, поля встают друг под друга. */
-  const pair = (c: Column, a: [string, string], b: [string, string] | null) => {
-    if (!b) return box(c, a[0], a[1])
-    const w = (c.w - 12) / 2
-    const la = wrap(a[1] || '—', SIZE, w - 16).length
-    const lb = wrap(b[1] || '—', SIZE, w - 16).length
-    const lines = Math.max(la, lb)
-    if (lines > 4) {
-      box(c, a[0], a[1])
-      box(c, b[0], b[1])
+  const band = (() => {
+    let n = 0
+    const f = (title: string, room = 70) => {
+      if (y > TOP) y += tight ? 6 : 9
+      ensure(21 + room)
+      n++
+      fill(X, y, CW, 21, BAND)
+      text(String(n).padStart(2, '0'), 38, y + 6, 10, { bold: true, color: BLUE })
+      text(fit(caps(title), 10, CW - 40, true), 59, y + 6, 10, { bold: true, color: BLUE })
+      y += 21
+    }
+    f.reset = () => (n = 0)
+    return f
+  })()
+
+  const VALUE = 9
+  const LH = 11.5
+  /** Клетки в ряд: подпись сверху, ответ под ней. Высота — по самому длинному ответу. */
+  const cells = (row: { label: string; value: string; w: number }[]) => {
+    const texts = row.map((c) => (c.value ? wrap(c.value, VALUE, c.w - 14) : []))
+    let from = 0
+    const total = Math.max(1, ...texts.map((t) => t.length))
+    do {
+      const one = tight ? 28 : 35
+      ensure(one)
+      const room = Math.max(1, Math.floor((BOTTOM - y - one) / LH) + 1)
+      const n = Math.min(total - from, room)
+      const h = one + (n - 1) * LH
+      let x = X
+      row.forEach((c, i) => {
+        frame(x, y, c.w, h)
+        if (from === 0) text(fit(c.label, 8, c.w - 12, true), x + 7, y + (tight ? 4 : 6), 8, { bold: true })
+        texts[i].slice(from, from + n).forEach((ln, k) => text(ln, x + 7, y + (tight ? 14.5 : 19) + k * LH, VALUE))
+        x += c.w
+      })
+      y += h
+      from += n
+    } while (from < total)
+  }
+  /** Большое поле для текста с линейками, как на бумажном бланке; длинный текст идёт плотнее и без линеек. */
+  const writing = (value: string, label: string, minH: number) => {
+    const head = label ? 14 : 0
+    const lines = value ? wrap(value, 9.5, CW - 16) : []
+    const ruled = Math.floor((minH - head - 3) / 22)
+    if (lines.length <= ruled) {
+      ensure(minH)
+      frame(X, y, CW, minH)
+      if (label) text(fit(label, 8, CW - 14, true), X + 7, y + 6, 8, { bold: true })
+      for (let i = 1; i < ruled; i++) line(38, y + head + 1 + i * 22, W - 38, y + head + 1 + i * 22, LINE, 1)
+      lines.forEach((ln, i) => text(ln, 38, y + head + 10 + i * 22, 9.5))
+      y += minH
       return
     }
-    ensure(c, 12 + lines * LH + 10)
-    const y = c.y
-    box(c, a[0], a[1], c.x, w, lines)
-    c.y = y
-    box(c, b[0], b[1], c.x + w + 12, w, lines)
+    let from = 0
+    while (from < lines.length) {
+      ensure(60)
+      const top = from === 0 ? head : 0
+      const n = Math.max(1, Math.min(lines.length - from, Math.floor((BOTTOM - y - top - 12) / 13)))
+      const h = Math.max(from === 0 && n === lines.length ? minH : 0, n * 13 + top + 12)
+      frame(X, y, CW, h)
+      if (top) text(fit(label, 8, CW - 14, true), X + 7, y + 6, 8, { bold: true })
+      lines.slice(from, from + n).forEach((ln, i) => text(ln, 38, y + top + 7 + i * 13, 9.5))
+      y += h
+      from += n
+      if (from < lines.length) newPage()
+    }
   }
-  const heading = (c: Column, s: string, room = 40) => {
-    ensure(c, room)
-    text(fit(caps(s), 9, c.w, true), c.x, c.y + 1, 9, { bold: true, color: BLUE })
-    c.y += 16
+  const table = (f: FormField) => {
+    const cols = f.columns ?? []
+    const w = CW / Math.max(1, cols.length)
+    const row = (vals: string[], head: boolean) => {
+      const lines = vals.map((c) => wrap(c, 8.5, w - 12, head))
+      const h = Math.max(...lines.map((l) => l.length)) * 11.5 + 7
+      if (y + h > BOTTOM) {
+        newPage()
+        if (!head) row(cols.map((c) => trData(c.label)), true)
+      }
+      if (head) fill(X, y, CW, h, BAND)
+      lines.forEach((l, k) => {
+        frame(X + k * w, y, w, h)
+        l.forEach((ln, i) => text(ln, X + k * w + 7, y + 4 + i * 11.5, 8.5, { bold: head }))
+      })
+      y += h
+    }
+    ensure(60)
+    text(fit(trData(f.label), 8, CW, true), X + 7, y + 2, 8, { bold: true })
+    y += 14
+    row(cols.map((c) => trData(c.label)), true)
+    const data = (r.data[f.id] as string[][] | undefined) ?? []
+    for (const vals of data.length ? data : [[], [], []]) row(cols.map((_, k) => vals[k] ?? ''), false)
   }
 
-  const dateFmt = new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
-  // позиция бюджета в PDF не идёт: его печатают и вешают на этаж, отдают подрядчику
-  const shown = visibleFields({ ...r.schema, fields: r.schema.fields.filter((f) => f.type !== 'budget') }, r.data, input.text)
-  const value = (f: FormField) => input.text(f, r.data[f.id])
-  const cell = (f: FormField): [string, string] => [trData(f.label), value(f)]
+  const fields = r.schema.fields
+  const byType = (t: FormField['type']) => fields.find((f) => f.type === t)
+  const value = (f: FormField | undefined) => (f ? input.text(f, r.data[f.id]) : '')
+  // образец Site Instruction узнаём по его полям: у него подписи разделов — как на бланке заказчика
+  const instruction = fields.find((f) => f.id === 'instruction' && f.type === 'textarea')
+  const drawing = instruction && fields.find((f) => f.id === 'drawing')
+  const kind = byType('select')
+  const subject = byType('subject')
+  const priority = byType('priority')
+  const discipline = byType('discipline')
+  const due = byType('due')
+  const attachments = byType('attachments')
+  const recipients = byType('recipients')
+  const placed = new Set<FormField | undefined>([kind, subject, priority, discipline, due, attachments, recipients, drawing])
 
-  // верхний ряд: кто выдал, вид формы, справа — приоритет
-  const kind = shown.find((f) => f.type === 'select')
-  const author = [r.author?.full_name, dateFmt.format(new Date(r.issued_at ?? r.created_at))].filter(Boolean).join(', ')
-  pair(left, [tr('Кем выдано'), author], kind ? cell(kind) : null)
-  const subject = r.schema.fields.find((f) => f.type === 'subject')
-  box(left, trData(subject?.label) || tr('Тема'), r.title)
+  // остальные поля — в порядке формы, под своими разделами; место всегда отдельным разделом
+  const groups: { title: string; fields: FormField[] }[] = [{ title: '', fields: [] }]
+  for (const f of fields) {
+    if (f.type === 'section') groups.push({ title: trData(f.label), fields: [] })
+    // позиция бюджета в PDF не идёт: его печатают и вешают на этаж, отдают подрядчику
+    else if (placed.has(f) || f.type === 'budget') continue
+    else if (f.type === 'location') groups.push({ title: tr('Место выполнения'), fields: [f] }, { title: groups[groups.length - 1].title, fields: [] })
+    else groups[groups.length - 1].fields.push(f)
+  }
+
+  const name = trData(r.template_name)
+  const dateTime = new Intl.DateTimeFormat(currentLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const day = new Intl.DateTimeFormat(currentLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const closed = r.events.findLast((e) => e.action === 'closed' || e.action === 'close')
 
   const drawPlace = (f: FormField) => {
-    const place = r.data[f.id] as PlaceValue | undefined
-    const grids = floorGrids(place, r, input.locations)
-    heading(left, trData(f.label), 60)
-    let x = left.x
-    PLACE_MODES.forEach((m, i) => {
-      const on = m.value === place?.mode
-      const s = `${i ? '  /  ' : ''}`
-      text(s, x, left.y, 9, { color: LABEL })
-      x += widthOf(s, 9)
-      text(m.label, x, left.y, 9, { bold: on, color: on ? TEXT : LABEL })
-      x += widthOf(m.label, 9, on)
-    })
-    left.y += 16
-    for (const g of grids) {
-      // строки поровну, чтобы последний этаж не оставался один
-      const n = Math.max(14, Math.ceil(g.cells.length / Math.ceil(g.cells.length / 15)))
-      const step = left.w / n
+    const p = r.data[f.id] as PlaceValue | undefined
+    band(tr('Место выполнения'), 100)
+    y += 8
+    ticks(PLACE_MODES.map((m) => ({ label: PLACE_NAMES[m.value] ?? m.label, on: p?.mode === m.value })))
+    y += 11
+    for (const g of floorGrids(r, input.locations)) {
       if (g.title) {
-        ensure(left, 34)
-        text(g.title, left.x, left.y, 8, { bold: true, color: LABEL })
-        left.y += 12
+        ensure(34)
+        text(fit(g.title, 8, CW - 16, true), 38, y, 8, { bold: true })
+        y += 13
       }
-      for (let i = 0; i < g.cells.length; i += n) {
-        ensure(left, 22)
-        g.cells.slice(i, i + n).forEach((c, k) => {
-          const cx = left.x + k * step
-          rect(cx, left.y, step - 3, 19, c.on ? BLUE : CELL)
-          const s = fit(c.label, 8.5, step - 5, true)
-          text(s, cx + (step - 3 - widthOf(s, 8.5, true)) / 2, left.y + 5.5, 8.5, { bold: true, color: c.on ? WHITE : TEXT })
+      for (let i = 0; i < g.cells.length; i += 15) {
+        ensure(21)
+        g.cells.slice(i, i + 15).forEach((c, k) => {
+          tick(38 + k * 34.5, y, 12, c.on)
+          text(fit(c.label, 8, 19, c.on), 53 + k * 34.5, y + 2, 8, { bold: c.on })
         })
-        left.y += 22
+        y += 21
       }
+      y += 2
     }
-    // этажи видны в сетке; помещения, тип номера и зону пишем словами
-    const onlyFloors = place?.mode === 'floors' && r.location_ids.every((id) => input.locations.find((l) => l.id === id)?.kind === 'floor')
-    if (grids.length === 0 || (place?.mode !== 'project' && !onlyFloors)) {
-      left.y += grids.length ? 3 : 0
-      const lines = wrap(value(f), SIZE, left.w - 16)
-      const h = lines.length * LH + 9
-      if (h < BOTTOM - TOP) {
-        ensure(left, h)
-        rect(left.x, left.y, left.w, h, BOX, EDGE_LINE)
-        lines.forEach((ln, i) => text(ln, left.x + 8, left.y + 5.5 + i * LH, SIZE))
-        left.y += h
-      } else box(left, trData(f.label), value(f))
-    }
-    left.y += 9
+    const onlyFloors = p?.mode === 'floors' && r.location_ids.every((id) => input.locations.find((l) => l.id === id)?.kind === 'floor')
+    cells([{ label: tr('Номера помещений / тип номера / зона / система'), value: !p || p.mode === 'project' || onlyFloors ? '' : value(f), w: CW }])
   }
 
-  const drawTable = (f: FormField) => {
-    const cols = f.columns ?? []
-    const w = left.w / Math.max(1, cols.length)
-    const row = (cells: string[], head: boolean) => {
-      const lines = cells.map((c) => wrap(c, 9, w - 10, head))
-      const h = Math.max(...lines.map((l) => l.length)) * 12 + 7
-      ensure(left, h)
-      rect(left.x, left.y, left.w, h, head ? CELL : WHITE, EDGE_LINE)
-      lines.forEach((l, k) => l.forEach((ln, i) => text(ln, left.x + k * w + 5, left.y + 4 + i * 12, 9, { bold: head })))
-      left.y += h
-    }
-    ensure(left, 60)
-    text(trData(f.label), left.x, left.y, 8, { bold: true, color: LABEL })
-    left.y += 12
-    row(cols.map((c) => trData(c.label)), true)
-    for (const cells of r.data[f.id] as string[][]) row(cols.map((_, k) => cells[k] ?? ''), false)
-    left.y += 10
-  }
-
-  const rest = shown.filter((f) => f !== kind && !RIGHT_SIDE.has(f.type))
-  for (let i = 0; i < rest.length; i++) {
-    const f = rest[i]
-    if (f.type === 'section') {
-      const next = rest[i + 1]
-      const own = r.schema.fields[r.schema.fields.indexOf(f) + 1]?.type
-      // у места, вложений и получателей свои заголовки; раздел, из которого всё ушло в другую колонку, не показываем
-      if (next && own !== 'attachments' && own !== 'recipients' && next.type !== 'section' && next.type !== 'location') heading(left, trData(f.label), 60)
-    } else if (f.type === 'location') drawPlace(f)
-    else if (f.type === 'table') drawTable(f)
-    else if (f.half && rest[i + 1]?.half && !['section', 'location', 'table'].includes(rest[i + 1].type)) {
-      pair(left, cell(f), cell(rest[i + 1]))
-      i++
-    } else box(left, trData(f.label), value(f), left.x, left.w, f.type === 'textarea' ? 3 : 1)
-  }
-
-  // правая колонка
-  const priority = shown.find((f) => f.type === 'priority')
-  if (priority) box(right, trData(priority.label), value(priority))
-  const side = shown.filter((f) => f.type === 'discipline' || f.type === 'due')
-  if (side.length) pair(right, cell(side[0]), side[1] ? cell(side[1]) : null)
-  const list = (title: string, lines: string[], boxed: boolean) => {
-    if (!lines.length) return
-    heading(right, title, 50)
-    const all = lines.flatMap((s) => wrap(s, 9, right.w - (boxed ? 16 : 0)))
-    while (all.length) {
-      ensure(right, 24)
-      const n = Math.max(1, Math.min(all.length, Math.floor((BOTTOM - right.y - 10) / 12.5)))
-      const part = all.splice(0, n)
-      if (boxed) rect(right.x, right.y, right.w, part.length * 12.5 + 10, BOX, EDGE_LINE)
-      part.forEach((ln, i) => text(ln, right.x + (boxed ? 8 : 0), right.y + (boxed ? 6 : 0) + i * 12.5, 9))
-      right.y += part.length * 12.5 + (boxed ? 10 : 0) + 10
-      if (all.length) right.y = BOTTOM
+  const plain = (list: FormField[], minH: number) => {
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i]
+      const next = list[i + 1]
+      const simple = (x: FormField | undefined) => !!x && !['select', 'multiselect', 'textarea', 'table', 'checkbox'].includes(x.type)
+      if (f.type === 'textarea') writing(value(f), f === instruction ? '' : trData(f.label), f === instruction ? minH : Math.min(minH, 83))
+      else if (f.type === 'table') table(f)
+      else if (f.type === 'checkbox') {
+        y += 6
+        ensure(16)
+        ticks([{ label: trData(f.label), on: r.data[f.id] === true }])
+        y += 5
+      } else if (f.type === 'select' || f.type === 'multiselect') {
+        const v = r.data[f.id]
+        y += 6
+        ensure(36)
+        text(fit(trData(f.label), 8, CW - 16, true), 38, y, 8, { bold: true })
+        y += 13
+        ticks((f.options ?? []).map((o) => ({ label: trData(o.label), on: Array.isArray(v) ? v.includes(o.id) : v === o.id })))
+        y += 6
+      } else if (f.half && next?.half && simple(next)) {
+        cells([f, next].map((c) => ({ label: trData(c.label), value: value(c), w: CW / 2 })))
+        i++
+      } else cells([{ label: trData(f.label), value: value(f), w: CW }])
     }
   }
-  list(tr('Вложения'), r.files.map((f) => f.name), true)
-  list(tr('Получатели'), input.recipients.length ? [input.recipients.join('  •  ')] : [], false)
 
-  // на месте кнопок образца — подписи от руки, внизу правой колонки
-  ensure(right, 52)
-  const signTop = Math.max(right.y + 30, BOTTOM - 16)
-  const half = (right.w - 16) / 2
-  ;[tr('Выдал: подпись, дата'), tr('Получил: подпись, дата')].forEach((s, i) => {
-    const x = right.x + i * (half + 16)
-    rule(x, signTop, half, TEXT)
-    text(fit(s, 7.5, half), x, signTop + 4, 7.5, { color: LABEL })
-  })
+  const draw = (minH: number) => {
+    band.reset()
+    newPage()
+    // шапка
+    fill(X, 27, CW, 63, DARK)
+    ;[['P', WHITE], ['M', BRONZE], ['P', WHITE]].reduce((x, [s, c]) => {
+      text(s as string, x, 43, 29, { bold: true, color: c as Rgb })
+      return x + widthOf(s as string, 29, true) + 1
+    }, 42)
+    const status = caps(FORM_STATUSES[r.status])
+    const sw = widthOf(status, 8, true)
+    text(status, X + CW - 12 - sw, 41, 8, { bold: true, color: SAND })
+    text('PROJECT MANAGEMENT PLATFORM', 130, 40, 10, { bold: true, color: WHITE })
+    text(fit(r.template_name === 'Site Instruction' ? tr('БЛАНК SITE INSTRUCTION') : caps(name), 15, CW - 112, true), 130, 56, 15, { bold: true, color: WHITE })
+    text(fit(caps(input.projectName), 8, CW - 112), 130, 75, 8, { color: SAND })
+    y = 100
+    cells([
+      { label: instruction ? tr('Номер документа') : tr('Номер'), value: r.key ?? '', w: 130 },
+      { label: tr('Дата / время'), value: dateTime.format(new Date(r.issued_at ?? r.created_at)), w: 130 },
+      { label: tr('Кем выдано / должность'), value: [r.author?.full_name, input.authorRole].filter(Boolean).join(' / '), w: CW - 260 },
+    ])
 
-  pages.forEach((p, i) => {
+    band(instruction ? tr('Данные указания') : tr('Общие сведения'))
+    y += 9
+    if (kind) {
+      ticks((kind.options ?? []).map((o) => ({ label: trData(o.label), on: r.data[kind.id] === o.id })))
+      y += 10
+    }
+    if (priority) {
+      ensure(16)
+      ticks(PRIORITIES.map((p) => ({ label: PRIORITY_LABELS[p], on: r.data[priority.id] === p })))
+      y += 7
+    }
+    const title = { label: trData(subject?.label) || tr('Тема'), value: r.title }
+    // вид работ на образце не предусмотрен: клетка появляется, только если он указан
+    if (value(discipline)) cells([{ ...title, w: CW * 0.66 }, { label: trData(discipline!.label), value: value(discipline), w: CW * 0.34 }])
+    else cells([{ ...title, w: CW }])
+
+    // ответственный и срок стоят под текстом указания, а если текста в форме нет — под общими сведениями
+    const mainGroup = groups.find((g) => g.fields.some((f) => f.type === 'textarea')) ?? groups[0]
+    const responsible = () => {
+      const row: { label: string; value: string }[] = []
+      if (recipients) row.push({ label: tr('Ответственный подрядчик / лицо'), value: input.contractors.filter((c) => c.on).map((c) => c.label).join(', ') })
+      if (due) row.push({ label: instruction ? tr('Срок исполнения') : trData(due.label), value: value(due) })
+      if (row.length) cells(row.map((c) => ({ ...c, w: CW / row.length })))
+    }
+    for (const g of groups) {
+      if (g.fields[0]?.type === 'location') drawPlace(g.fields[0])
+      else {
+        if (g !== groups[0] && g.fields.length) {
+          band(instruction && g.fields.includes(instruction) ? tr('Указание / что выполнить') : g.title || tr('Дополнительно'))
+          y += 5
+        }
+        plain(g.fields, minH)
+      }
+      if (g === mainGroup) responsible()
+    }
+
+    if (attachments) {
+      y += 1
+      band(tr('Вложения / ссылки'), 60)
+      y += 8
+      ticks(fileKinds(r.files.map((f) => f.name)))
+      y += 7
+      cells([{ label: tr('Имя файла / № чертежа / ревизия'), value: [value(drawing), r.files.map((f) => f.name).join(', ')].filter(Boolean).join(', '), w: CW }])
+    }
+
+    band(recipients ? tr('Рассылка и подтверждение') : tr('Подтверждение'), recipients ? 100 : 50)
+    if (recipients) {
+      y += 8
+      if (input.mandatory.length) {
+        for (const ln of wrap(tr('Обязательно: {{list}}', { list: input.mandatory.join(', ') }), 8.2, CW - 16, true)) {
+          text(ln, 38, y, 8.2, { bold: true })
+          y += 11
+        }
+        y += 5
+      }
+      ticks([...input.contractors, { label: tr('Другое'), on: input.others.length > 0 }])
+      y += 7
+      cells([{ label: tr('Другие получатели / подрядчик'), value: input.others.join(', '), w: CW }])
+    }
+    y += 6
+    ensure(35)
+    cells([
+      { label: tr('Выдал / подпись'), value: '', w: CW / 3 },
+      { label: tr('Получил / подпись'), value: '', w: CW / 3 },
+      { label: tr('Проверил / дата'), value: r.closed_at ? [closed?.actor?.full_name, day.format(new Date(r.closed_at))].filter(Boolean).join(', ') : '', w: CW / 3 },
+    ])
+  }
+
+  // чтобы бланк остался на одном листе, сначала ужимаем пустое место под текст, затем клетки; не вышло — обычный вид на нескольких листах
+  const views: [number, boolean][] = [[113, false], [91, false], [69, false], [113, true], [69, true], [47, true], [113, false]]
+  for (const [minH, dense] of views) {
+    while (pdf.getPageCount()) pdf.removePage(0)
+    tight = dense
+    draw(minH)
+    if (pdf.getPageCount() === 1) break
+  }
+
+  const all = pdf.getPages()
+  all.forEach((p, i) => {
     page = p
-    rule(CARD.x, H - 28, CARD.w, EDGE_LINE)
-    text('CONSTRUCTION INFORMATION MANAGEMENT SYSTEM', CARD.x, H - 21, 7, { color: LABEL })
-    const n = `${r.key ? `${r.key}  ·  ` : ''}${input.projectCode}  ·  ${i + 1} / ${pages.length}`
-    text(n, CARD.x + CARD.w - widthOf(n, 8, true), H - 22, 8, { bold: true, color: BRONZE })
+    const right = `${r.key ? `${r.key}  ·  ` : ''}${input.projectCode}  ·  ${i + 1} / ${all.length}`
+    text(right, X + CW - widthOf(right, 7.4), 809.5, 7.4, { color: FOOT })
+    if (instruction) text(fit(tr('Изменения проекта требуют согласования до выполнения. Все указания регистрируются в DCC.'), 7.4, CW - 110), X, 809.5, 7.4, { color: FOOT })
   })
   return new Blob([(await pdf.save()) as BlobPart], { type: 'application/pdf' })
 }

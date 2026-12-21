@@ -315,14 +315,41 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
           ...(members ?? []).filter((m, i, all) => m.user && ((m.role && r.schema.recipients.roles.includes(m.role.id)) || chosen?.users?.includes(m.user.id)) && all.findIndex((x) => x.user?.id === m.user!.id) === i).map((m) => m.user!.full_name),
         ].filter((x): x is string => !!x)
       : []
-  const recipientNames = planned.length ? planned : [...r.orgs.map((o) => o.organization?.name), ...r.recipients.filter((x) => x.source !== 'org').map((x) => x.user?.full_name)].filter(Boolean) as string[]
 
   const pdf = async () => {
     setPrinting(true)
     try {
       const { buildFormPdf } = await import('@/features/forms/pdf')
-      const locations = await queryClient.ensureQueryData(locationsQuery(projectId))
-      const blob = await buildFormPdf({ locations, record: r, projectName, projectCode: code, text, recipients: recipientNames })
+      const [locations, people, projectOrgs] = await Promise.all([
+        queryClient.ensureQueryData(locationsQuery(projectId)),
+        queryClient.ensureQueryData(projectMembersQuery(projectId)),
+        // подрядчик видит только себя: список остальных ему не отдаём
+        me.is_external ? [] : queryClient.ensureQueryData(orgOverviewQuery(projectId)),
+      ])
+      const always = r.schema.recipients.roles
+      const waiting = r.status === 'approval'
+      // пока форму не согласовали, в базе ещё нет получателей: берём выбранных автором
+      const sentOrgs = new Map(waiting ? (chosen?.orgs ?? []).map((id) => [id, projectOrgs.find((o) => o.organization_id === id)?.name ?? '']) : r.orgs.map((o) => [o.organization_id, o.organization?.name ?? '']))
+      const names = new Map(projectOrgs.filter((o) => o.kind !== 'own').map((o) => [o.organization_id, o.name]))
+      for (const [id, name] of sentOrgs) if (name) names.set(id, name)
+      const roleOf = (id: string) => people.find((m) => m.user?.id === id)?.role
+      const blob = await buildFormPdf({
+        locations,
+        record: r,
+        projectName,
+        projectCode: code,
+        text,
+        authorRole: trData(roleOf(r.created_by)?.name),
+        mandatory: [...new Set(people.filter((m) => m.user && m.role && always.includes(m.role.id)).map((m) => trData(m.role!.name)))],
+        contractors: [...names.entries()].map(([id, label]) => ({ label, on: sentOrgs.has(id) })).sort((a, b) => a.label.localeCompare(b.label)),
+        others: [
+          ...new Set(
+            waiting
+              ? (chosen?.users ?? []).map((id) => people.find((m) => m.user?.id === id)?.user?.full_name)
+              : r.recipients.filter((x) => x.source !== 'org' && x.source !== 'role').map((x) => x.user?.full_name),
+          ),
+        ].filter((x): x is string => !!x),
+      })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url

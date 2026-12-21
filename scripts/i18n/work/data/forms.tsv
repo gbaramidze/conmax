@@ -232,10 +232,10 @@
 Письменное указание на площадку: что сделать, где и кому~~Written instruction to the site: what to do, where and by whom~~წერილობითი მითითება ობიექტზე: რა გაკეთდეს, სად და ვის მიერ
 Тип указания~~Instruction type~~მითითების ტიპი
 Техническое изменение~~Technical change~~ტექნიკური ცვლილება
-Рабочее указание~~Routine instruction~~სამუშაო მითითება
+Рабочее указание~~Routine~~სამუშაო მითითება
 Исправить качество~~Quality correction~~ხარისხის გასწორება
 Безопасность~~Safety~~უსაფრთხოება
-Остановить работы~~Stop work~~სამუშაოების შეჩერება
+Остановить работы~~Work hold~~სამუშაოების შეჩერება
 Где выполнить~~Where to carry it out~~სად შესრულდეს
 Указание~~Instruction~~მითითება
 Изменение утверждённого проекта нельзя выполнять до согласования~~Changes affecting approved designs require technical approval before execution~~დამტკიცებული პროექტის ცვლილება შეთანხმებამდე არ უნდა შესრულდეს
@@ -263,3 +263,30 @@
 Выберите позицию~~Choose an item~~აირჩიეთ პოზიცია
 Видят только сотрудники компании: подрядчику и в PDF позиция не показывается.~~Visible to company staff only: not shown to the contractor or in the PDF.~~ხედავენ მხოლოდ კომპანიის თანამშრომლები: კონტრაქტორისთვის და PDF-ში პოზიცია არ ჩანს.
 Кем выдано~~Issued by~~გამცემი
+Возобновить работы~~Work release~~სამუშაოების განახლება
+Выбранные этажи~~Selected floors~~არჩეული სართულები
+Отдельные помещения~~Specific rooms~~კონკრეტული ოთახები
+Зона или участок~~Area~~ზონა
+Эскиз~~Sketch~~ესკიზი
+Место выполнения~~Applicable location~~შესრულების ადგილი
+Номера помещений / тип номера / зона / система~~Room numbers / room type / area / system~~ოთახების ნომრები / ნომრის ტიპი / ზონა / სისტემა
+БЛАНК SITE INSTRUCTION~~SITE INSTRUCTION FORM~~SITE INSTRUCTION FORM
+Номер документа~~Instruction No.~~მითითების №
+Дата / время~~Date / time~~თარიღი / დრო
+Кем выдано / должность~~Issued by / position~~გამცემი / თანამდებობა
+Данные указания~~Instruction details~~მითითების მონაცემები
+Общие сведения~~General details~~ზოგადი მონაცემები
+Ответственный подрядчик / лицо~~Responsible contractor / person~~პასუხისმგებელი კონტრაქტორი / პირი
+Срок исполнения~~Completion deadline~~შესრულების ვადა
+Указание / что выполнить~~Instruction / required action~~მითითება / შესასრულებელი სამუშაო
+Дополнительно~~Additional~~დამატებით
+Вложения / ссылки~~Attachments / references~~დანართები / მითითებები
+Имя файла / № чертежа / ревизия~~File name / drawing No. / revision~~ფაილის სახელი / ნახაზის № / რევიზია
+Рассылка и подтверждение~~Distribution & confirmation~~დაგზავნა და დადასტურება
+Подтверждение~~Confirmation~~დადასტურება
+Обязательно: {{list}}~~Mandatory: {{list}}~~სავალდებულო: {{list}}
+Другие получатели / подрядчик~~Other recipients / contractor~~სხვა მიმღებები / კონტრაქტორი
+Выдал / подпись~~Issued / signature~~გასცა / ხელმოწერა
+Получил / подпись~~Received / signature~~მიიღო / ხელმოწერა
+Проверил / дата~~Verified / date~~შეამოწმა / თარიღი
+Изменения проекта требуют согласования до выполнения. Все указания регистрируются в DCC.~~Design changes require approval before execution. Register all instructions with DCC.~~პროექტის ცვლილება შესრულებამდე საჭიროებს შეთანხმებას. ყველა მითითება რეგისტრირდება DCC-ში.

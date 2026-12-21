@@ -213,11 +213,10 @@ export function siteInstructionSample(roles: { id: string; code: string; name: s
           required: true,
           half: true,
           options: [
-            opt('technical', 'Техническое изменение'),
             opt('routine', 'Рабочее указание'),
-            opt('quality', 'Исправить качество'),
-            opt('safety', 'Безопасность'),
+            opt('technical', 'Техническое изменение'),
             opt('stop', 'Остановить работы'),
+            opt('release', 'Возобновить работы'),
           ],
         },
         { id: 'discipline', type: 'discipline', label: 'Вид работ', half: true },
