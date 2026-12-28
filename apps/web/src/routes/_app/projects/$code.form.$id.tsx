@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound, useBlocker } from '@tanstack/react-router'
-import { ArrowLeft, Building2, Check, Download, Loader2, Play, RotateCcw, Send, ShieldCheck, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Building2, Check, Download, Loader2, Lock, Play, RotateCcw, Send, ShieldCheck, Trash2, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -15,12 +15,11 @@ import { locationsQuery } from '@/features/locations/api'
 import { FormAnswers, useAnswerText } from '@/features/forms/answers'
 import {
   deleteForm,
-  FORM_STATUSES,
   formError,
   formQuery,
+  formStatus,
   formTemplatesQuery,
   saveForm,
-  statusClass,
   stepForm,
   submitForm,
   type FormAction,
@@ -28,6 +27,7 @@ import {
   type FormRecord,
 } from '@/features/forms/api'
 import { FormFields } from '@/features/forms/fields'
+import { formTitle, leaveField, leaveUsedQuery, withLeaveTitle, type LeaveValue } from '@/features/forms/leave'
 import { missingFields, needsApproval, PRIORITY_LABELS, type Answers, type FormSchema, type RecipientsValue } from '@/features/forms/schema'
 import { UserAvatar } from '@/features/profile/avatar'
 import { myPermissionsQuery, projectByCodeQuery, projectMembersQuery } from '@/features/projects/api'
@@ -107,6 +107,7 @@ function Editor({ projectId, code, templateId, name, schema, record }: { project
   const [removing, setRemoving] = useState(false)
   const missing = missingFields(schema, data, files.length)
   const approval = needsApproval(schema, data)
+  const sends = schema.recipients.roles.length > 0 || schema.fields.some((f) => f.type === 'recipients')
   const returned = record?.events.filter((e) => e.action === 'return').at(-1)
 
   const blocker = useBlocker({ shouldBlockFn: () => dirty, withResolver: true, enableBeforeUnload: () => dirty })
@@ -186,7 +187,7 @@ function Editor({ projectId, code, templateId, name, schema, record }: { project
           files={files}
           invalid={checked ? new Set(missing.map((f) => f.id)) : undefined}
           onChange={(key, v) => {
-            setData((d) => ({ ...d, [key]: v }))
+            setData((d) => withLeaveTitle(schema, { ...d, [key]: v }))
             setDirty(true)
           }}
           onFiles={(update) => {
@@ -197,7 +198,10 @@ function Editor({ projectId, code, templateId, name, schema, record }: { project
       </form>
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-soft lg:bottom-4">
         <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
-          {approval ? tr('Сначала форма уйдёт на согласование, получатели увидят её после.') : tr('Форма сразу уйдёт всем получателям.')}
+          {schema.private && <Lock className="mr-1.5 inline size-3.5 align-[-0.1em]" aria-hidden />}
+          {schema.private
+            ? approval ? (sends ? tr('Закрытая форма: её увидят только вы и согласующие, а после решения и получатели.') : tr('Закрытая форма: её увидят только вы и согласующие.')) : tr('Закрытая форма: её увидят только вы и получатели.')
+            : approval ? tr('Сначала форма уйдёт на согласование, получатели увидят её после.') : tr('Форма сразу уйдёт всем получателям.')}
         </p>
         {id && !record?.key && (
           <Button type="button" variant="ghost" disabled={busy} onClick={() => setRemoving(true)}>
@@ -265,6 +269,7 @@ const NOTE_DIALOG: Partial<Record<FormAction, { title: string; hint: string; lab
   close: { title: tr('Закрыть форму'), hint: tr('Закрывайте только после проверки на месте.'), label: tr('Комментарий (необязательно)'), required: false, button: tr('Закрыть форму') },
   cancel: { title: tr('Отменить форму'), hint: tr('Номер останется в списке, получатели узнают об отмене.'), label: tr('Причина'), required: true, button: tr('Отменить форму') },
 }
+const REJECT = { title: tr('Отказать'), hint: tr('Автор получит уведомление с причиной. Чтобы он мог исправить форму, верните её автору.'), label: tr('Причина'), required: true, button: tr('Отказать') }
 
 function Card({ projectId, code, projectName, record: r, meId }: { projectId: string; code: string; projectName: string; record: FormRecord; meId: string }) {
   const queryClient = useQueryClient()
@@ -284,6 +289,9 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
   const mine = r.recipients.find((x) => x.user_id === meId)
   const executor = !!mine || r.orgs.some((o) => o.organization_id === me.organization_id)
   const track = r.schema.flow !== 'register'
+  const status = formStatus({ ...r, flow: r.schema.flow })
+  // отменить чужую форму до согласования — значит отказать
+  const rejecting = r.status === 'approval' && !author
   const can = (a: FormAction) =>
     a === 'approve' ? r.status === 'approval' && boss
     : a === 'return' ? r.status === 'approval' && (boss || author)
@@ -305,6 +313,8 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
   })
   const dateTime = new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const shown = r.files.filter((f) => f.file)
+  // согласовано, а рассылать некому: второй строки «Выдано получателям» не нужно
+  const events = r.approved_at && r.recipients.length + r.orgs.length === 0 ? r.events.filter((e) => e.action !== 'issued') : r.events
   // пока форму не согласовали, получателей в базе ещё нет: показываем выбранных автором
   const { data: orgs } = useQuery({ ...orgOverviewQuery(projectId), enabled: r.status === 'approval' })
   const chosen = r.data[r.schema.fields.find((f) => f.type === 'recipients')?.id ?? ''] as Partial<RecipientsValue> | undefined
@@ -316,44 +326,54 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
         ].filter((x): x is string => !!x)
       : []
 
+  /** Заявление на отпуск печатается по своему бланку, остальные формы — по общему. */
+  const buildLeave = async (leave: LeaveValue) => {
+    const { buildLeavePdf } = await import('@/features/forms/leave-pdf')
+    const [people, used] = await Promise.all([queryClient.ensureQueryData(projectMembersQuery(projectId)), queryClient.fetchQuery(leaveUsedQuery(projectId, Number(leave.from!.slice(0, 4)), r.id))])
+    return buildLeavePdf({ record: r, authorRole: trData(people.find((m) => m.user?.id === r.created_by)?.role?.name), used, text })
+  }
+  const buildCommon = async () => {
+    const { buildFormPdf } = await import('@/features/forms/pdf')
+    const [locations, people, projectOrgs] = await Promise.all([
+      queryClient.ensureQueryData(locationsQuery(projectId)),
+      queryClient.ensureQueryData(projectMembersQuery(projectId)),
+      // подрядчик видит только себя: список остальных ему не отдаём
+      me.is_external ? [] : queryClient.ensureQueryData(orgOverviewQuery(projectId)),
+    ])
+    const always = r.schema.recipients.roles
+    const waiting = r.status === 'approval'
+    // пока форму не согласовали, в базе ещё нет получателей: берём выбранных автором
+    const sentOrgs = new Map(waiting ? (chosen?.orgs ?? []).map((id) => [id, projectOrgs.find((o) => o.organization_id === id)?.name ?? '']) : r.orgs.map((o) => [o.organization_id, o.organization?.name ?? '']))
+    const names = new Map(projectOrgs.filter((o) => o.kind !== 'own').map((o) => [o.organization_id, o.name]))
+    for (const [id, name] of sentOrgs) if (name) names.set(id, name)
+    const roleOf = (id: string) => people.find((m) => m.user?.id === id)?.role
+    return buildFormPdf({
+      locations,
+      record: r,
+      projectName,
+      projectCode: code,
+      text,
+      authorRole: trData(roleOf(r.created_by)?.name),
+      mandatory: [...new Set(people.filter((m) => m.user && m.role && always.includes(m.role.id)).map((m) => trData(m.role!.name)))],
+      contractors: [...names.entries()].map(([id, label]) => ({ label, on: sentOrgs.has(id) })).sort((a, b) => a.label.localeCompare(b.label)),
+      others: [
+        ...new Set(
+          waiting
+            ? (chosen?.users ?? []).map((id) => people.find((m) => m.user?.id === id)?.user?.full_name)
+            : r.recipients.filter((x) => x.source !== 'org' && x.source !== 'role').map((x) => x.user?.full_name),
+        ),
+      ].filter((x): x is string => !!x),
+    })
+  }
   const pdf = async () => {
     setPrinting(true)
     try {
-      const { buildFormPdf } = await import('@/features/forms/pdf')
-      const [locations, people, projectOrgs] = await Promise.all([
-        queryClient.ensureQueryData(locationsQuery(projectId)),
-        queryClient.ensureQueryData(projectMembersQuery(projectId)),
-        // подрядчик видит только себя: список остальных ему не отдаём
-        me.is_external ? [] : queryClient.ensureQueryData(orgOverviewQuery(projectId)),
-      ])
-      const always = r.schema.recipients.roles
-      const waiting = r.status === 'approval'
-      // пока форму не согласовали, в базе ещё нет получателей: берём выбранных автором
-      const sentOrgs = new Map(waiting ? (chosen?.orgs ?? []).map((id) => [id, projectOrgs.find((o) => o.organization_id === id)?.name ?? '']) : r.orgs.map((o) => [o.organization_id, o.organization?.name ?? '']))
-      const names = new Map(projectOrgs.filter((o) => o.kind !== 'own').map((o) => [o.organization_id, o.name]))
-      for (const [id, name] of sentOrgs) if (name) names.set(id, name)
-      const roleOf = (id: string) => people.find((m) => m.user?.id === id)?.role
-      const blob = await buildFormPdf({
-        locations,
-        record: r,
-        projectName,
-        projectCode: code,
-        text,
-        authorRole: trData(roleOf(r.created_by)?.name),
-        mandatory: [...new Set(people.filter((m) => m.user && m.role && always.includes(m.role.id)).map((m) => trData(m.role!.name)))],
-        contractors: [...names.entries()].map(([id, label]) => ({ label, on: sentOrgs.has(id) })).sort((a, b) => a.label.localeCompare(b.label)),
-        others: [
-          ...new Set(
-            waiting
-              ? (chosen?.users ?? []).map((id) => people.find((m) => m.user?.id === id)?.user?.full_name)
-              : r.recipients.filter((x) => x.source !== 'org' && x.source !== 'role').map((x) => x.user?.full_name),
-          ),
-        ].filter((x): x is string => !!x),
-      })
+      const leave = leaveField(r.schema)
+      const blob = leave ? await buildLeave(r.data[leave.id] as LeaveValue) : await buildCommon()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${r.key ?? 'form'} ${r.title}`.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 100) + '.pdf'
+      a.download = `${r.key ?? 'form'} ${formTitle(r.title)}`.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 100) + '.pdf'
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -365,10 +385,11 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
       setPrinting(false)
     }
   }
-  const d = dialog ? NOTE_DIALOG[dialog] : undefined
+  const d = dialog === 'cancel' && rejecting ? REJECT : dialog ? NOTE_DIALOG[dialog] : undefined
   const next =
     r.status === 'approval'
-      ? boss ? tr('Проверьте и согласуйте. Получатели увидят форму после согласования.') : tr('Форма ждёт согласования. Выполнять её пока нельзя.')
+      ? !track ? (boss ? tr('Проверьте и примите решение.') : tr('Форма ждёт согласования.'))
+      : boss ? tr('Проверьте и согласуйте. Получатели увидят форму после согласования.') : tr('Форма ждёт согласования. Выполнять её пока нельзя.')
       : r.status === 'done'
         ? author || boss ? tr('Работа отмечена выполненной. Проверьте на месте и закройте форму.') : tr('Работа выполнена, автор проверяет.')
         : (r.status === 'issued' || r.status === 'in_progress') && track && executor
@@ -382,12 +403,17 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="ident font-medium">{r.key}</span>
           <span className="text-muted-foreground">{trData(r.template_name)}</span>
-          <span className={cn('rounded-full border px-2 py-0.5 text-xs', statusClass(r.status))}>{FORM_STATUSES[r.status]}</span>
+          <span className={cn('rounded-full border px-2 py-0.5 text-xs', status.className)}>{status.label}</span>
+          {r.schema.private && (
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title={tr('Её видят только автор, согласующие и получатели')}>
+              <Lock className="size-3.5" aria-hidden /> {tr('Закрытая форма')}
+            </span>
+          )}
           {(r.priority === 'urgent' || r.priority === 'critical') && (
             <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', r.priority === 'critical' ? 'bg-destructive text-white dark:text-black' : 'bg-signal text-signal-foreground')}>{PRIORITY_LABELS[r.priority]}</span>
           )}
         </div>
-        <h1 className="text-2xl font-semibold text-balance">{r.title}</h1>
+        <h1 className="text-2xl font-semibold text-balance">{formTitle(r.title)}</h1>
         <p className="text-sm text-muted-foreground">
           {r.author?.full_name}, {dateTime.format(new Date(r.issued_at ?? r.created_at))}
         </p>
@@ -403,7 +429,7 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
           )}
           {can('approve') && (
             <Button disabled={step.isPending} onClick={() => step.mutate('approve')}>
-              <ShieldCheck /> {tr('Согласовать и выдать')}
+              <ShieldCheck /> {track ? tr('Согласовать и выдать') : tr('Согласовать')}
             </Button>
           )}
           {can('return') && (
@@ -436,7 +462,7 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
           </Button>
           {can('cancel') && (
             <Button variant="ghost" className="sm:ml-auto" disabled={step.isPending} onClick={() => setDialog('cancel')}>
-              <X /> {tr('Отменить форму')}
+              <X /> {rejecting ? tr('Отказать') : tr('Отменить форму')}
             </Button>
           )}
         </div>
@@ -445,7 +471,7 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <section className="rounded-lg border bg-card p-4 shadow-soft sm:p-5">
-            <FormAnswers projectId={projectId} schema={r.schema} data={r.data} />
+            <FormAnswers projectId={projectId} schema={r.schema} data={r.data} recordId={r.id} cancelled={r.status === 'cancelled'} />
             {shown.length > 0 && (
               <div className="mt-5 flex flex-col gap-2 border-t pt-4">
                 <h3 className="text-sm font-semibold">{tr('Вложения')}</h3>
@@ -511,9 +537,9 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
           <section className="flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-soft">
             <h2 className="text-sm font-semibold">{tr('Ход')}</h2>
             <ol className="flex flex-col gap-3">
-              {r.events.map((e) => (
+              {events.map((e) => (
                 <li key={e.id} className="text-sm">
-                  <p>{EVENT_TEXT[e.action] ?? e.action}</p>
+                  <p>{e.action === 'cancel' && r.rejected_at ? tr('Отказано') : (EVENT_TEXT[e.action] ?? e.action)}</p>
                   {e.note && <p className="whitespace-pre-wrap text-muted-foreground">{e.note}</p>}
                   <p className="text-xs text-muted-foreground">
                     {e.actor ? `${e.actor.full_name}, ` : ''}

@@ -1,4 +1,4 @@
-import { FORM_STATUSES, type FormRecord } from '@/features/forms/api'
+import { formStatus, type FormRecord } from '@/features/forms/api'
 import { PLACE_MODES, PRIORITIES, PRIORITY_LABELS, type FormField, type PlaceMode, type PlaceValue } from '@/features/forms/schema'
 import { orderKey, type LocationRow } from '@/features/locations/api'
 import { currentLocale } from '@/lib/i18n'
@@ -318,7 +318,7 @@ export async function buildFormPdf(input: FormPdfInput): Promise<Blob> {
       text(s as string, x, 43, 29, { bold: true, color: c as Rgb })
       return x + widthOf(s as string, 29, true) + 1
     }, 42)
-    const status = caps(FORM_STATUSES[r.status])
+    const status = caps(formStatus({ ...r, flow: r.schema.flow }).label)
     const sw = widthOf(status, 8, true)
     text(status, X + CW - 12 - sw, 41, 8, { bold: true, color: SAND })
     text('PROJECT MANAGEMENT PLATFORM', 130, 40, 10, { bold: true, color: WHITE })

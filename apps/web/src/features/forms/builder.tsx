@@ -3,15 +3,18 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, GripVertical, Loader2, Plus, Trash2, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, GripVertical, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { formError, saveTemplate, type FormFile, type FormTemplate } from '@/features/forms/api'
 import { FormFields, inputClass, Segmented } from '@/features/forms/fields'
-import { blockDef, BLOCKS, newField, newId, type Answers, type FieldOption, type FieldType, type FormField, type FormSchema } from '@/features/forms/schema'
+import { DEFAULT_LIMITS, leaveField } from '@/features/forms/leave'
+import { LEAVE_KINDS } from '@/features/forms/leave-view'
+import { readLogo } from '@/features/forms/logo'
+import { alwaysRequired, blockDef, BLOCKS, newField, newId, type Answers, type FieldOption, type FieldType, type FormField, type FormSchema } from '@/features/forms/schema'
 import { projectMembersQuery, projectRolesQuery } from '@/features/projects/api'
 import { tr, trData } from '@/lib/tr'
 import { cn } from '@/lib/utils'
@@ -92,8 +95,52 @@ function OptionList({ items, onChange, addLabel, itemLabel }: { items: FieldOpti
   )
 }
 
+/** Настройки блока «Отпуск»: дни в году и логотип для PDF. */
+function LeaveSettings({ field, onChange }: { field: FormField; onChange: (f: FormField) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const limits = field.limits ?? DEFAULT_LIMITS
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {LEAVE_KINDS.map(({ kind, label }) => (
+          <label key={kind} className="flex flex-col gap-1 text-sm">
+            {tr('{{name}}, дней в году', { name: label })}
+            <input inputMode="numeric" maxLength={3} value={limits[kind]} onChange={(e) => onChange({ ...field, limits: { ...limits, [kind]: Number(e.target.value.replace(/\D/g, '')) } })} className={cn(inputClass, 'h-10 tabular-nums')} />
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-col gap-1.5 text-sm">
+        {tr('Логотип в PDF (необязательно)')}
+        {field.logo && <img src={field.logo} alt={tr('Логотип')} className="h-14 max-w-full self-start rounded border bg-white object-contain p-1" />}
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) readLogo(file).then((logo) => onChange({ ...field, logo }), () => toast.error(tr('Не удалось прочитать картинку. Попробуйте PNG или JPG.')))
+          }}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
+            <ImagePlus /> {field.logo ? tr('Заменить логотип') : tr('Добавить логотип')}
+          </Button>
+          {field.logo && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...field, logo: undefined })}>
+              <X /> {tr('Убрать логотип')}
+            </Button>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
 function BlockRow({
   field,
+  autoSubject,
   index,
   count,
   open,
@@ -103,6 +150,8 @@ function BlockRow({
   onRemove,
 }: {
   field: FormField
+  /** В форме есть отпуск: тема собирается из дат сама */
+  autoSubject: boolean
   index: number
   count: number
   open: boolean
@@ -125,7 +174,7 @@ function BlockRow({
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className={cn('min-w-0 flex-1', field.type === 'section' && 'font-semibold')}>
             {name}
-            {(field.required || field.type === 'subject') && <span className="text-destructive"> *</span>}
+            {(field.required || alwaysRequired(field)) && <span className="text-destructive"> *</span>}
           </span>
           <span className="shrink-0 text-xs text-muted-foreground">{def.label !== name && def.label}</span>
           <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
@@ -133,6 +182,7 @@ function BlockRow({
       </div>
       {open && (
         <div className="flex flex-col gap-3 border-t p-3">
+          {field.type === 'subject' && autoSubject && <p className="text-sm text-muted-foreground">{tr('Тема собирается из дат отпуска, заполнять её не нужно.')}</p>}
           <label className="flex flex-col gap-1 text-sm">
             {tr('Название')}
             <input maxLength={200} value={trData(field.label)} onChange={(e) => onChange({ ...field, label: e.target.value })} className={cn(inputClass, 'h-10')} />
@@ -153,13 +203,14 @@ function BlockRow({
               <OptionList items={field.columns ?? []} onChange={(columns) => onChange({ ...field, columns })} addLabel={tr('Добавить столбец')} itemLabel={tr('Столбец')} />
             </div>
           )}
+          {field.type === 'leave' && <LeaveSettings field={field} onChange={onChange} />}
           <div className="flex flex-wrap items-center gap-x-5">
-            {field.type !== 'section' && field.type !== 'subject' && (
+            {field.type !== 'section' && !alwaysRequired(field) && (
               <Check checked={!!field.required} onChange={(required) => onChange({ ...field, required })}>
                 {tr('Обязательное')}
               </Check>
             )}
-            {field.type !== 'section' && (
+            {field.type !== 'section' && field.type !== 'leave' && (
               <Check checked={!!field.half} onChange={(half) => onChange({ ...field, half })}>
                 {tr('В половину ширины')}
               </Check>
@@ -316,6 +367,7 @@ export function FormBuilder({ projectId, initial, onClose }: { projectId: string
                     <BlockRow
                       key={f.id}
                       field={f}
+                      autoSubject={!!leaveField(schema)}
                       index={i}
                       count={schema.fields.length}
                       open={openId === f.id}
@@ -329,6 +381,23 @@ export function FormBuilder({ projectId, initial, onClose }: { projectId: string
               </SortableContext>
             </DndContext>
             {addMenu}
+          </Section>
+
+          <Section title={tr('Кто видит форму')}>
+            <Segmented
+              label={tr('Кто видит форму')}
+              value={schema.private ? 'private' : 'all'}
+              onChange={(v) => setSchema({ private: v === 'private' || undefined })}
+              options={[
+                { value: 'all', label: tr('Сотрудники проекта') },
+                { value: 'private', label: tr('Закрытая') },
+              ]}
+            />
+            <p className="text-sm text-muted-foreground">
+              {schema.private
+                ? tr('Видят только автор, согласующие и получатели. Для личных данных: отпуск, больничный, жалоба. Ответственным за этажи сама не уходит.')
+                : tr('Видят все сотрудники, у которых есть право «Видеть формы проекта».')}
+            </p>
           </Section>
 
           <Section title={tr('Кто получает всегда')} hint={tr('Этим ролям форма уходит сама. Подрядчиков и отдельных людей выбирает заполняющий в блоке «Получатели».')}>
@@ -374,6 +443,7 @@ export function FormBuilder({ projectId, initial, onClose }: { projectId: string
             {schema.approval.mode !== 'none' && (
               <div className="flex flex-col gap-1.5">
                 <p className="text-sm">{tr('Кто согласует. Если никого не отметить — все, у кого есть право «Согласовывать и закрывать формы».')}</p>
+                {schema.private && !schema.approval.roles?.length && <p className="text-sm text-amber-700 dark:text-amber-300">{tr('Форма закрытая: отметьте роли, иначе её увидят все, кто согласует формы.')}</p>}
                 <RolePicker projectId={projectId} value={schema.approval.roles ?? []} onChange={(roles) => setSchema({ approval: { ...schema.approval, roles } })} />
               </div>
             )}

@@ -15,7 +15,9 @@ import { disciplinesQuery, flattenDisciplines } from '@/features/disciplines/api
 import { FileKindBadge } from '@/features/documents/file-kind'
 import { roomSpecsQuery, roomTypesQuery } from '@/features/ffe/api'
 import { floorDutiesQuery, formBudgetQuery, formSuggestQuery, pickedToFiles, uploadFormFile, type FormFile } from '@/features/forms/api'
-import { PLACE_MODES, PRIORITIES, PRIORITY_LABELS, type Answers, type FormField, type FormSchema, type PlaceValue, type RecipientsValue } from '@/features/forms/schema'
+import { leaveField, type LeaveValue } from '@/features/forms/leave'
+import { LeaveInput } from '@/features/forms/leave-view'
+import { alwaysRequired, PLACE_MODES, PRIORITIES, PRIORITY_LABELS, type Answers, type FormField, type FormSchema, type PlaceValue, type RecipientsValue } from '@/features/forms/schema'
 import { flattenTree, locationsQuery, type LocationRow } from '@/features/locations/api'
 import { LocationTreeSelect } from '@/features/locations/location-tree-select'
 import { projectMembersQuery, projectRolesQuery } from '@/features/projects/api'
@@ -525,6 +527,8 @@ export function FormFields({
         )
       case 'budget':
         return <BudgetInput id={f.id} projectId={projectId} value={(v as string[]) ?? []} onChange={set} />
+      case 'leave':
+        return <LeaveInput id={f.id} projectId={projectId} limits={f.limits} value={(v as LeaveValue) ?? {}} onChange={set} invalid={bad} />
       case 'location':
         return <PlaceInput projectId={projectId} value={v as PlaceValue | undefined} onChange={set} />
       case 'priority':
@@ -539,9 +543,11 @@ export function FormFields({
     }
   }
 
+  // тему заявления на отпуск человек не пишет: она собирается из дат
+  const fields = leaveField(schema) ? schema.fields.filter((f) => f.type !== 'subject') : schema.fields
   return (
     <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
-      {schema.fields.map((f) =>
+      {fields.map((f) =>
         f.type === 'section' ? (
           <div key={f.id} className="border-t pt-4 first:border-0 first:pt-0 sm:col-span-2">
             <h3 className="text-base font-semibold">{trData(f.label)}</h3>
@@ -552,7 +558,7 @@ export function FormFields({
             {f.type !== 'checkbox' && (
               <label htmlFor={f.id} className="text-sm font-medium">
                 {trData(f.label)}
-                {(f.required || f.type === 'subject') && (
+                {(f.required || alwaysRequired(f)) && (
                   <span className="text-destructive" title={tr('Обязательное поле')}>
                     {' '}
                     *
@@ -562,7 +568,7 @@ export function FormFields({
             )}
             {control(f)}
             {f.help && <p className="text-xs text-muted-foreground">{trData(f.help)}</p>}
-            {invalid?.has(f.id) && <p className="text-xs font-medium text-destructive">{tr('Заполните это поле')}</p>}
+            {invalid?.has(f.id) && f.type !== 'leave' && <p className="text-xs font-medium text-destructive">{tr('Заполните это поле')}</p>}
           </div>
         ),
       )}

@@ -17,7 +17,7 @@ export const FORM_STATUSES: Record<FormStatus, string> = {
   closed: tr('Закрыто'),
   cancelled: tr('Отменено'),
 }
-export const statusClass = (s: FormStatus) =>
+const statusClass = (s: FormStatus) =>
   ({
     draft: 'bg-muted text-muted-foreground',
     approval: 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300',
@@ -27,7 +27,15 @@ export const statusClass = (s: FormStatus) =>
     closed: 'border-green-600/40 bg-green-600/10 text-green-800 dark:text-green-300',
     cancelled: 'bg-muted text-muted-foreground line-through',
   })[s]
-export const isOpenForm = (s: FormStatus) => s !== 'closed' && s !== 'cancelled'
+export type StatusSource = Pick<FormRow, 'status' | 'flow' | 'approved_at' | 'rejected_at'>
+/** Статус словами: отказ отличается от отмены, а согласованную запись без исполнения не называем «Выдано». */
+export function formStatus(r: StatusSource): { label: string; className: string } {
+  if (r.status === 'cancelled' && r.rejected_at) return { label: tr('Отказано'), className: 'border-destructive/40 bg-destructive/10 text-destructive' }
+  if (r.status === 'issued' && r.flow === 'register' && r.approved_at) return { label: tr('Согласовано'), className: statusClass('closed') }
+  return { label: FORM_STATUSES[r.status], className: statusClass(r.status) }
+}
+/** «Только записать и разослать» после выдачи закончена: выполнять и закрывать там нечего. */
+export const isOpenForm = (r: Pick<FormRow, 'status' | 'flow'>) => r.status !== 'closed' && r.status !== 'cancelled' && !(r.status === 'issued' && r.flow === 'register')
 
 export interface FormTemplate {
   id: string
@@ -68,8 +76,14 @@ export interface FormRow {
   created_by: string
   created_at: string
   issued_at: string | null
+  approved_at: string | null
+  /** Согласующий отказал */
+  rejected_at: string | null
   author: Person | null
   flow: FormSchema['flow'] | null
+  private: boolean | null
+  /** Роли, которые согласуют; пусто — все с правом form.approve */
+  approvers: string[] | null
   recipients: { user_id: string; acked_at: string | null }[]
 }
 export const formsQuery = (projectId: string) =>
@@ -81,7 +95,7 @@ export const formsQuery = (projectId: string) =>
           supabase
             .from('form_records')
             .select(
-              'id, template_id, template_name, key, title, status, priority, due_date, discipline_id, whole_project, location_ids, created_by, created_at, issued_at, flow:schema->>flow, author:users!created_by(id, full_name, avatar_path), recipients:form_recipients(user_id, acked_at)',
+              'id, template_id, template_name, key, title, status, priority, due_date, discipline_id, whole_project, location_ids, created_by, created_at, issued_at, approved_at, rejected_at, flow:schema->>flow, private:schema->private, approvers:schema->approval->roles, author:users!created_by(id, full_name, avatar_path), recipients:form_recipients(user_id, acked_at)',
             )
             .eq('project_id', projectId)
             .order('created_at', { ascending: false })
@@ -103,11 +117,10 @@ export interface FormEvent {
   created_at: string
   actor: Person | null
 }
-export interface FormRecord extends Omit<FormRow, 'recipients' | 'flow'> {
+export interface FormRecord extends Omit<FormRow, 'recipients' | 'flow' | 'private' | 'approvers'> {
   project_id: string
   schema: FormSchema
   data: Answers
-  approved_at: string | null
   closed_at: string | null
   files: FormFile[]
   events: FormEvent[]

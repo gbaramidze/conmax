@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, ArrowLeft, Copy, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Copy, MoreHorizontal, Pencil, Plus, Trash2, TreePalm } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -11,12 +11,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { deleteTemplate, formError, formTemplatesQuery, saveTemplate, type FormTemplate } from '@/features/forms/api'
 import { FormBuilder, type TemplateDraft } from '@/features/forms/builder'
 import { FloorDuties } from '@/features/forms/duties'
-import { emptySchema, siteInstructionSample } from '@/features/forms/schema'
+import { emptySchema, leaveSample, siteInstructionSample } from '@/features/forms/schema'
 import { myPermissionsQuery, projectByCodeQuery, projectRolesQuery } from '@/features/projects/api'
 import { tr, trData } from '@/lib/tr'
 import { cn } from '@/lib/utils'
 
-// Настройка форм: список форм, конструктор (?edit=new|sample|copy:ID|ID) и «кто за какие этажи отвечает» (?tab=floors).
+// Настройка форм: список форм, конструктор (?edit=new|sample|leave|copy:ID|ID) и «кто за какие этажи отвечает» (?tab=floors).
 export const Route = createFileRoute('/_app/projects/$code/form-setup')({
   validateSearch: z.object({ edit: z.string().optional().catch(undefined), tab: z.enum(['forms', 'floors']).optional().catch(undefined) }),
   loader: async ({ context: { queryClient }, params }) => {
@@ -78,8 +78,8 @@ function SetupPage() {
     if (!edit) return null
     const taken = templates.map((t) => t.prefix)
     if (edit === 'new') return { id: null, name: '', description: '', prefix: '', schema: emptySchema(), status: 'draft' }
-    if (edit === 'sample') {
-      const s = siteInstructionSample(roles)
+    if (edit === 'sample' || edit === 'leave') {
+      const s = edit === 'leave' ? leaveSample(roles) : siteInstructionSample(roles)
       return { ...s, id: null, prefix: freePrefix(s.prefix, taken), status: 'draft' }
     }
     const copy = edit.startsWith('copy:')
@@ -129,6 +129,11 @@ function SetupPage() {
             <Button asChild variant="outline">
               <Link to="/projects/$code/form-setup" params={{ code }} search={{ edit: 'sample' }}>
                 <Copy /> {tr('Начать с образца Site Instruction')}
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/projects/$code/form-setup" params={{ code }} search={{ edit: 'leave' }}>
+                <TreePalm /> {tr('Заявление на отпуск')}
               </Link>
             </Button>
           </div>

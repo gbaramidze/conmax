@@ -2563,13 +2563,13 @@ isOneToOne: false
                   ]
                 },"form_records": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"closed_at": string | null,"closed_by": string | null,"created_at": string,"created_by": string,"data": NonNullable<Json>,"discipline_id": string | null,"done_at": string | null,"done_by": string | null,"due_date": string | null,"id": string,"issued_at": string | null,"key": string | null,"location_ids": (string)[],"number": number | null,"priority": string | null,"project_id": string,"schema": NonNullable<Json>,"status": string,"template_id": string,"template_name": string,"tenant_id": string,"title": string,"updated_at": string,"whole_project": boolean
+                    "approved_at": string | null,"approved_by": string | null,"closed_at": string | null,"closed_by": string | null,"created_at": string,"created_by": string,"data": NonNullable<Json>,"discipline_id": string | null,"done_at": string | null,"done_by": string | null,"due_date": string | null,"id": string,"issued_at": string | null,"key": string | null,"leave_from": string | null,"leave_paid": number | null,"leave_to": string | null,"leave_unpaid": number | null,"location_ids": (string)[],"number": number | null,"priority": string | null,"project_id": string,"rejected_at": string | null,"schema": NonNullable<Json>,"status": string,"template_id": string,"template_name": string,"tenant_id": string,"title": string,"updated_at": string,"whole_project": boolean
                   }
                   Insert: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string,"data"?: NonNullable<Json>,"discipline_id"?: string | null,"done_at"?: string | null,"done_by"?: string | null,"due_date"?: string | null,"id"?: string,"issued_at"?: string | null,"key"?: string | null,"location_ids"?: (string)[],"number"?: number | null,"priority"?: string | null,"project_id": string,"schema": NonNullable<Json>,"status"?: string,"template_id": string,"template_name": string,"tenant_id": string,"title"?: string,"updated_at"?: string,"whole_project"?: boolean
+                    "approved_at"?: string | null,"approved_by"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string,"data"?: NonNullable<Json>,"discipline_id"?: string | null,"done_at"?: string | null,"done_by"?: string | null,"due_date"?: string | null,"id"?: string,"issued_at"?: string | null,"key"?: string | null,"leave_from"?: string | null,"leave_paid"?: number | null,"leave_to"?: string | null,"leave_unpaid"?: number | null,"location_ids"?: (string)[],"number"?: number | null,"priority"?: string | null,"project_id": string,"rejected_at"?: string | null,"schema": NonNullable<Json>,"status"?: string,"template_id": string,"template_name": string,"tenant_id": string,"title"?: string,"updated_at"?: string,"whole_project"?: boolean
                   }
                   Update: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string,"data"?: NonNullable<Json>,"discipline_id"?: string | null,"done_at"?: string | null,"done_by"?: string | null,"due_date"?: string | null,"id"?: string,"issued_at"?: string | null,"key"?: string | null,"location_ids"?: (string)[],"number"?: number | null,"priority"?: string | null,"project_id"?: string,"schema"?: NonNullable<Json>,"status"?: string,"template_id"?: string,"template_name"?: string,"tenant_id"?: string,"title"?: string,"updated_at"?: string,"whole_project"?: boolean
+                    "approved_at"?: string | null,"approved_by"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"created_by"?: string,"data"?: NonNullable<Json>,"discipline_id"?: string | null,"done_at"?: string | null,"done_by"?: string | null,"due_date"?: string | null,"id"?: string,"issued_at"?: string | null,"key"?: string | null,"leave_from"?: string | null,"leave_paid"?: number | null,"leave_to"?: string | null,"leave_unpaid"?: number | null,"location_ids"?: (string)[],"number"?: number | null,"priority"?: string | null,"project_id"?: string,"rejected_at"?: string | null,"schema"?: NonNullable<Json>,"status"?: string,"template_id"?: string,"template_name"?: string,"tenant_id"?: string,"title"?: string,"updated_at"?: string,"whole_project"?: boolean
                   }
                   Relationships: [
                     {
@@ -7265,6 +7265,11 @@ isOneToOne: false
                            },
 "form_delete":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"form_leave_used":
+{ Args: { "p_record"?: string,"p_year": number }; Returns: {
+              "paid": number,"unpaid": number,"waiting_paid": number,"waiting_unpaid": number
+            }[]
                            },
 "form_save":
 { Args: { "p_data": Json,"p_files"?: Json,"p_id": string,"p_template": string }; Returns: string

@@ -473,5 +473,8 @@
  "Форма возвращена на доработку": "The form was returned for changes",
  "Работа выполнена, проверьте и закройте форму": "The work is done, verify it and close the form",
  "Работа не принята, форма возвращена в работу": "The work was not accepted, the form was returned to work",
- "Форма отменена": "The form was cancelled"
+ "Форма отменена": "The form was cancelled",
+ "В согласовании отказано": "Approval was declined",
+ "Отпуск {{p1}}": "Leave {{p1}}",
+ "Заявление на отпуск": "Leave request"
 }

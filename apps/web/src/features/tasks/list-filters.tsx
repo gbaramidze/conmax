@@ -1,5 +1,5 @@
 import { tr } from '@/lib/tr'
-import { ChevronDown, Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import type { DisciplineNode } from '@/features/disciplines/api'
@@ -13,7 +13,8 @@ import {
   type Priority,
   type StatusCategory,
 } from '@/features/tasks/api'
-import { FacetPicker, type FacetOption } from '@/features/tasks/facet-picker'
+import { FacetButton, FacetChips, type Facet as FacetOf } from '@/features/tasks/facet-bar'
+import type { FacetOption } from '@/features/tasks/facet-picker'
 import { CLEARED_FILTERS, joinList, splitList, type TaskSearch } from '@/features/tasks/list-search'
 import { PriorityIcon, STATUS_DOT } from '@/features/tasks/status-badge'
 import { cn } from '@/lib/utils'
@@ -29,14 +30,7 @@ export interface FilterSources {
 
 type FacetKey = 'status' | 'assignee' | 'due' | 'priority' | 'type' | 'discipline' | 'location' | 'reporter' | 'tag'
 
-interface Facet {
-  key: FacetKey
-  label: string
-  multiple: boolean
-  options: FacetOption[]
-  selected: string[]
-  set: (values: string[]) => Partial<TaskSearch>
-}
+type Facet = FacetOf<TaskSearch, FacetKey>
 
 /** Описание всех фильтров списка: подписи, варианты, как читать и писать их в URL. */
 function useFacets(search: TaskSearch, src: FilterSources): Facet[] {
@@ -150,60 +144,22 @@ function useFacets(search: TaskSearch, src: FilterSources): Facet[] {
   }, [search, src])
 }
 
-/** Подпись выбранного: одно значение — его название, несколько — число. */
-function summary(f: Facet): string | null {
-  if (!f.selected.length) return null
-  if (f.selected.length > 1) return String(f.selected.length)
-  const o = f.options.find((x) => x.value === f.selected[0])
-  return o?.label ?? f.selected[0]!
-}
-
 const PRIMARY: FacetKey[] = ['status', 'assignee', 'due', 'priority']
 
-function FacetButton({ facet, onChange, wide }: { facet: Facet; onChange: (patch: Partial<TaskSearch>) => void; wide?: boolean }) {
-  const value = summary(facet)
-  return (
-    <FacetPicker
-      title={facet.label}
-      options={facet.options}
-      selected={facet.selected}
-      multiple={facet.multiple}
-      onChange={(v) => onChange(facet.set(v))}
-      trigger={
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn(
-            'max-w-64 justify-start',
-            !value && 'border-dashed text-muted-foreground',
-            value && 'border-primary/40 bg-primary/5',
-            wide && 'h-11 w-full max-w-none justify-between md:h-11',
-          )}
-        >
-          {wide ? (
-            <>
-              <span className="text-foreground">{facet.label}</span>
-              <span className={cn('ml-auto truncate', value ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{value ?? tr('Все')}</span>
-            </>
-          ) : (
-            <span className="truncate">
-              {facet.label}
-              {value && (
-                <>
-                  : <span className="font-semibold text-foreground">{value}</span>
-                </>
-              )}
-            </span>
-          )}
-          <ChevronDown className="opacity-60" />
-        </Button>
-      }
-    />
-  )
-}
-
 /** Поле поиска: пишет в URL с задержкой, Esc очищает. */
-export function TaskSearchInput({ value, onChange, className }: { value: string | undefined; onChange: (q: string | undefined) => void; className?: string }) {
+export function TaskSearchInput({
+  value,
+  onChange,
+  className,
+  placeholder = tr('Название или номер'),
+  label = tr('Поиск задач по названию или номеру'),
+}: {
+  value: string | undefined
+  onChange: (q: string | undefined) => void
+  className?: string
+  placeholder?: string
+  label?: string
+}) {
   const [text, setText] = useState(value ?? '')
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => setText(value ?? ''), [value])
@@ -217,8 +173,8 @@ export function TaskSearchInput({ value, onChange, className }: { value: string 
       <input
         type="search"
         className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-        placeholder={tr('Название или номер')}
-        aria-label={tr('Поиск задач по названию или номеру')}
+        placeholder={placeholder}
+        aria-label={label}
         value={text}
         onChange={(e) => {
           setText(e.target.value)
@@ -309,35 +265,5 @@ export function ActiveFilterChips({
   sources: FilterSources
 }) {
   const facets = useFacets(search, sources)
-  const chips: { id: string; text: string; clear: Partial<TaskSearch> }[] = []
-  if (search.q) chips.push({ id: 'q', text: tr('Поиск: «{{q}}»', { q: search.q }), clear: { q: undefined } })
-  for (const f of facets) {
-    for (const v of f.selected) {
-      const label = f.options.find((o) => o.value === v)?.label ?? v
-      chips.push({ id: `${f.key}:${v}`, text: `${f.label}: ${label}`, clear: f.set(f.selected.filter((x) => x !== v)) })
-    }
-  }
-  if (chips.length === 0) return null
-  return (
-    <div className="flex flex-wrap items-center gap-1.5" aria-label={tr('Активные фильтры')}>
-      {chips.map((c) => (
-        <span key={c.id} className="inline-flex max-w-72 items-center gap-1 rounded-full border bg-card py-0.5 pl-2.5 pr-1 text-xs">
-          <span className="truncate">{c.text}</span>
-          <button
-            type="button"
-            className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label={tr('Убрать фильтр «{{name}}»', { name: c.text })}
-            onClick={() => setSearch(c.clear)}
-          >
-            <X className="size-3.5" />
-          </button>
-        </span>
-      ))}
-      {chips.length > 1 && (
-        <Button variant="ghost" size="xs" onClick={() => setSearch(CLEARED_FILTERS)}>
-          {tr('Сбросить всё')}
-        </Button>
-      )}
-    </div>
-  )
+  return <FacetChips facets={facets} query={search.q} clearQuery={{ q: undefined }} onChange={setSearch} onClear={() => setSearch(CLEARED_FILTERS)} />
 }

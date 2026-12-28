@@ -3,6 +3,8 @@ import { useMemo } from 'react'
 import { disciplinesQuery } from '@/features/disciplines/api'
 import { itemLabel } from '@/features/budget/lookahead-model'
 import { formBudgetQuery, type FormBudgetItem } from '@/features/forms/api'
+import { LeaveSummary, LEAVE_KINDS } from '@/features/forms/leave-view'
+import type { LeaveValue } from '@/features/forms/leave'
 import { PRIORITY_LABELS, type Answers, type FormField, type FormSchema, type PlaceValue, type Priority } from '@/features/forms/schema'
 import { locationsQuery, orderKey, type LocationRow } from '@/features/locations/api'
 import { projectMembersQuery } from '@/features/projects/api'
@@ -82,6 +84,12 @@ export function useAnswerText(projectId: string, schema: FormSchema) {
           return trData(disciplines?.find((d) => d.id === v)?.name)
         case 'budget':
           return (v as string[]).map((id) => budgetItemText(id, budget ?? [])).filter(Boolean).join('\n')
+        case 'leave': {
+          const l = v as LeaveValue
+          if (!l.from || !l.to) return ''
+          const day = (s: string) => dateFmt.format(new Date(`${s}T00:00:00`))
+          return [`${day(l.from)} — ${day(l.to)}`, ...LEAVE_KINDS.map((k) => `${k.label}: ${l[k.kind] ?? 0}`)].join('\n')
+        }
         case 'person':
           return members?.find((m) => m.user?.id === v)?.user?.full_name ?? ''
         case 'location': {
@@ -114,7 +122,7 @@ export function visibleFields(schema: FormSchema, data: Answers, text: (f: FormF
   return shown.filter((f, i) => f.type !== 'section' || (shown[i + 1] && shown[i + 1].type !== 'section'))
 }
 
-export function FormAnswers({ projectId, schema, data }: { projectId: string; schema: FormSchema; data: Answers }) {
+export function FormAnswers({ projectId, schema, data, recordId, cancelled }: { projectId: string; schema: FormSchema; data: Answers; recordId: string; cancelled: boolean }) {
   const text = useAnswerText(projectId, schema)
   return (
     <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -129,7 +137,9 @@ export function FormAnswers({ projectId, schema, data }: { projectId: string; sc
           <div key={f.id} className={cn('flex min-w-0 flex-col gap-0.5', !f.half && 'sm:col-span-2')}>
             <dt className="text-xs text-muted-foreground">{trData(f.label)}</dt>
             <dd className={cn('whitespace-pre-wrap', f.type === 'textarea' ? 'max-w-prose text-base' : 'text-sm')}>
-              {f.type === 'table' ? (
+              {f.type === 'leave' ? (
+                <LeaveSummary projectId={projectId} recordId={recordId} limits={f.limits} value={data[f.id] as LeaveValue} balance={!cancelled} />
+              ) : f.type === 'table' ? (
                 <div className="overflow-x-auto rounded-md border">
                   <table className="w-full min-w-[24rem] text-sm">
                     <thead>
