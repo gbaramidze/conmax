@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
+import { toast } from 'sonner'
 import { accountCanSend, mailAccountQuery } from '@/features/mail/api'
+import { downloadFile } from '@/lib/download'
+import { tr } from '@/lib/tr'
 
 // Ссылки mailto: по всему приложению (письма, карточки людей, справочник, организации, тексты задач и досок).
 // Если почта Outlook подключена с правом отправки — открываем наше окно нового письма (/mail?mailto=…) с адресатами,
@@ -91,4 +94,41 @@ export function useMailtoLinks() {
       handler = null
     }
   }, [router])
+}
+
+export interface Letter {
+  subject: string
+  files: File[]
+}
+
+/** Письмо с файлами ждёт здесь, пока открывается страница почты: файлы в адрес страницы не положить. */
+let waiting: Letter | null = null
+
+/** Забрать письмо, с которым открыли почту (один раз). */
+export function takeLetter(): Letter | null {
+  const l = waiting
+  waiting = null
+  return l
+}
+
+/**
+ * «Написать письмо» с готовыми вложениями. Почта Outlook подключена — откроется наше окно нового письма, файлы уже прикреплены.
+ * Не подключена — файлы скачаются и откроется системная почтовая программа: прикрепить файл за человека браузер не может.
+ */
+export function useWriteLetter(): (letter: Letter) => void {
+  const router = useRouter()
+  const { data: account } = useQuery({ ...mailAccountQuery, retry: false })
+  return (letter) => {
+    if (accountCanSend(account)) {
+      waiting = letter
+      void router.navigate({ to: '/mail' })
+      return
+    }
+    letter.files.forEach(downloadFile)
+    toast.info(tr('PDF скачан: прикрепите его к письму. Если подключить Outlook в профиле, он будет прикрепляться сам.'), {
+      duration: 12_000,
+      action: { label: tr('Открыть профиль'), onClick: () => void router.navigate({ to: '/profile' }) },
+    })
+    window.location.href = `mailto:?subject=${encodeURIComponent(letter.subject)}`
+  }
 }

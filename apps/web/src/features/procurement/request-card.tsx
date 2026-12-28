@@ -12,7 +12,7 @@ import { currentLocale } from '@/lib/i18n'
 import { tr, trData } from '@/lib/tr'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/features/auth/auth-provider'
-import { formatBytes, openFile } from '@/features/activity/api'
+import { formatBytes, openFile, signedUrlQuery } from '@/features/activity/api'
 import { myPermissionsQuery } from '@/features/projects/api'
 import { downloadDecisionSheet } from './decision-sheet'
 import {
@@ -1350,6 +1350,7 @@ function FilesSection({ r }: { r: RequestDetail }) {
 }
 
 function DecisionSheetButton({ r }: { r: RequestDetail }) {
+  const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   return (
     <Button
@@ -1359,7 +1360,7 @@ function DecisionSheetButton({ r }: { r: RequestDetail }) {
       onClick={async () => {
         setBusy(true)
         try {
-          await downloadDecisionSheet(r)
+          await downloadDecisionSheet(r, (key) => queryClient.fetchQuery(signedUrlQuery(key)))
         } catch {
           toast.error(tr('Не удалось собрать PDF. Попробуйте ещё раз.'))
         } finally {

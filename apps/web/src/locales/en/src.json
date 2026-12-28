@@ -8124,5 +8124,8 @@
  "Форма ждёт согласования.": "The form is awaiting approval.",
  "Её видят только автор, согласующие и получатели": "Only the author, approvers and recipients can see it",
  "В согласовании отказано": "Approval was declined",
- "Закрытая форма: её увидят только вы и согласующие.": "Private form: only you and the approvers will see it."
+ "Закрытая форма: её увидят только вы и согласующие.": "Private form: only you and the approvers will see it.",
+ "Фото не открылось. Файл есть в CONMAX.": "The photo could not be opened. The file is in CONMAX.",
+ "PDF скачан: прикрепите его к письму. Если подключить Outlook в профиле, он будет прикрепляться сам.": "The PDF is downloaded: attach it to the email. If you connect Outlook in your profile, it will be attached automatically.",
+ "Новое письмо, PDF уже прикреплён": "New email with the PDF already attached"
 }

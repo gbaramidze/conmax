@@ -130,7 +130,7 @@ import {
 import { MailBody } from '@/features/mail/mail-body'
 import { PersonCard, useKnownPerson } from '@/features/mail/person-card'
 import { Composer, SignatureDialog, type ComposeRequest } from '@/features/mail/composer'
-import { parseMailto } from '@/features/mail/mailto'
+import { parseMailto, takeLetter } from '@/features/mail/mailto'
 
 export const Route = createFileRoute('/_app/mail')({
   validateSearch: z.object({
@@ -321,6 +321,13 @@ function Mailbox({ account }: { account: MailAccount }) {
     void navigate({ to: '/mail', search: { folder: folderParam, m, q, f }, replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mailto])
+
+  // «Написать письмо» из карточки формы: новое письмо с темой и уже прикреплённым PDF
+  useEffect(() => {
+    const letter = takeLetter()
+    if (letter) openCompose('new', undefined, undefined, letter.files, { to: [], cc: [], bcc: [], subject: letter.subject, body: '' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const go: Go = (next) =>
     void navigate({ to: '/mail', search: { folder: next.folder ?? folder, m: next.m, q: next.q, f: next.f === 'all' ? undefined : next.f } })

@@ -2,7 +2,7 @@ import type { FormRecord } from '@/features/forms/api'
 import { DEFAULT_LIMITS, leaveField, leaveLeft, type LeaveKind, type LeaveUsed, type LeaveValue } from '@/features/forms/leave'
 import type { FormField } from '@/features/forms/schema'
 import { currentLocale } from '@/lib/i18n'
-import { createPdfKit, rgb, type Rgb } from '@/lib/pdf-kit'
+import { createPdfKit, loadPhotos, rgb, type Rgb } from '@/lib/pdf-kit'
 import { tr, trData } from '@/lib/tr'
 
 // Заявление на отпуск на A4 — по бланку «შვებულების ფორმა – Geverse» (Excel): порядок разделов, цвета и подписи взяты из него.
@@ -29,13 +29,15 @@ export interface LeavePdfInput {
   authorRole: string
   used: LeaveUsed
   text: (f: FormField, v: unknown) => string
+  /** Временный адрес файла из хранилища: приложенные фото печатаются листами после бланка */
+  urlOf: (storageKey: string) => Promise<string>
 }
 
 /** Эти блоки в бланк не печатаются: место для них уже есть или они внутренние. */
 const SKIP = new Set<FormField['type']>(['subject', 'leave', 'section', 'recipients', 'attachments', 'budget'])
 
-export async function buildLeavePdf({ record: r, authorRole, used, text: answer }: LeavePdfInput): Promise<Blob> {
-  const { pdf, toRuns, widthOf, wrap, fit, color } = await createPdfKit()
+export async function buildLeavePdf({ record: r, authorRole, used, text: answer, urlOf }: LeavePdfInput): Promise<Blob> {
+  const [{ pdf, toRuns, widthOf, wrap, fit, color, drawPhotos }, photos] = await Promise.all([createPdfKit(), loadPhotos(r.files.flatMap((f) => f.file ?? []), urlOf)])
   const field = leaveField(r.schema)!
   const limits = field.limits ?? DEFAULT_LIMITS
   const leave = (r.data[field.id] ?? {}) as LeaveValue
@@ -220,6 +222,17 @@ export async function buildLeavePdf({ record: r, authorRole, used, text: answer 
   text(fit(tr('Примечание: число дней отпуска проверяет административный отдел.'), 8, CW - 12), X + 6, y, 8, { color: NOTE })
   y += 18
   finish(y)
+
+  await drawPhotos(photos, {
+    x: X,
+    w: CW,
+    bottom: BOTTOM,
+    newPage: (first) => {
+      page = pdf.addPage([W, H])
+      if (first) text(tr('Фото'), X, TOP, 11, { bold: true })
+      return { page, top: first ? TOP + 22 : TOP }
+    },
+  })
 
   return new Blob([(await pdf.save()) as BlobPart], { type: 'application/pdf' })
 }

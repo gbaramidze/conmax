@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, notFound, useBlocker } from '@tanstack/react-router'
-import { ArrowLeft, Building2, Check, Download, Loader2, Lock, Play, RotateCcw, Send, ShieldCheck, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Building2, Check, Download, Loader2, Lock, Mail, Play, RotateCcw, Send, ShieldCheck, Trash2, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -8,6 +8,7 @@ import { PageSkeleton } from '@/components/page-skeleton'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ActivityFeed } from '@/features/activity/activity-feed'
+import { signedUrlQuery } from '@/features/activity/api'
 import { AttachmentThumb } from '@/features/activity/attachment-thumb'
 import { meQuery } from '@/features/auth/api'
 import { orgOverviewQuery } from '@/features/contractors/api'
@@ -29,8 +30,10 @@ import {
 import { FormFields } from '@/features/forms/fields'
 import { formTitle, leaveField, leaveUsedQuery, withLeaveTitle, type LeaveValue } from '@/features/forms/leave'
 import { missingFields, needsApproval, PRIORITY_LABELS, type Answers, type FormSchema, type RecipientsValue } from '@/features/forms/schema'
+import { useWriteLetter } from '@/features/mail/mailto'
 import { UserAvatar } from '@/features/profile/avatar'
 import { myPermissionsQuery, projectByCodeQuery, projectMembersQuery } from '@/features/projects/api'
+import { downloadFile } from '@/lib/download'
 import { currentLocale } from '@/lib/i18n'
 import { tr, trData } from '@/lib/tr'
 import { cn } from '@/lib/utils'
@@ -281,7 +284,8 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
   const [note, setNote] = useState('')
   const [verified, setVerified] = useState(false)
   const [docsOk, setDocsOk] = useState(false)
-  const [printing, setPrinting] = useState(false)
+  const [printing, setPrinting] = useState<'pdf' | 'letter' | null>(null)
+  const writeLetter = useWriteLetter()
 
   const approvers = r.schema.approval.roles ?? []
   const author = r.created_by === meId
@@ -326,11 +330,12 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
         ].filter((x): x is string => !!x)
       : []
 
+  const urlOf = (storageKey: string) => queryClient.fetchQuery(signedUrlQuery(storageKey))
   /** Заявление на отпуск печатается по своему бланку, остальные формы — по общему. */
   const buildLeave = async (leave: LeaveValue) => {
     const { buildLeavePdf } = await import('@/features/forms/leave-pdf')
     const [people, used] = await Promise.all([queryClient.ensureQueryData(projectMembersQuery(projectId)), queryClient.fetchQuery(leaveUsedQuery(projectId, Number(leave.from!.slice(0, 4)), r.id))])
-    return buildLeavePdf({ record: r, authorRole: trData(people.find((m) => m.user?.id === r.created_by)?.role?.name), used, text })
+    return buildLeavePdf({ record: r, authorRole: trData(people.find((m) => m.user?.id === r.created_by)?.role?.name), used, text, urlOf })
   }
   const buildCommon = async () => {
     const { buildFormPdf } = await import('@/features/forms/pdf')
@@ -353,6 +358,7 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
       projectName,
       projectCode: code,
       text,
+      urlOf,
       authorRole: trData(roleOf(r.created_by)?.name),
       mandatory: [...new Set(people.filter((m) => m.user && m.role && always.includes(m.role.id)).map((m) => trData(m.role!.name)))],
       contractors: [...names.entries()].map(([id, label]) => ({ label, on: sentOrgs.has(id) })).sort((a, b) => a.label.localeCompare(b.label)),
@@ -365,24 +371,21 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
       ].filter((x): x is string => !!x),
     })
   }
-  const pdf = async () => {
-    setPrinting(true)
+  /** Собрать PDF и скачать его или сразу открыть с ним новое письмо. */
+  const pdf = async (use: 'pdf' | 'letter') => {
+    setPrinting(use)
     try {
       const leave = leaveField(r.schema)
       const blob = leave ? await buildLeave(r.data[leave.id] as LeaveValue) : await buildCommon()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${r.key ?? 'form'} ${formTitle(r.title)}`.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 100) + '.pdf'
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      const name = `${r.key ?? 'form'} ${formTitle(r.title)}`
+      const file = new File([blob], name.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 100) + '.pdf', { type: 'application/pdf' })
+      if (use === 'pdf') downloadFile(file)
+      else writeLetter({ subject: `${code}: ${name}`, files: [file] })
     } catch (e) {
       console.error(e)
       toast.error(tr('Не удалось собрать PDF. Попробуйте ещё раз.'))
     } finally {
-      setPrinting(false)
+      setPrinting(null)
     }
   }
   const d = dialog === 'cancel' && rejecting ? REJECT : dialog ? NOTE_DIALOG[dialog] : undefined
@@ -457,8 +460,11 @@ function Card({ projectId, code, projectName, record: r, meId }: { projectId: st
               <RotateCcw /> {tr('Вернуть в работу')}
             </Button>
           )}
-          <Button variant="outline" disabled={printing} onClick={() => void pdf()}>
-            {printing ? <Loader2 className="animate-spin" /> : <Download />} PDF
+          <Button variant="outline" disabled={!!printing} onClick={() => void pdf('pdf')}>
+            {printing === 'pdf' ? <Loader2 className="animate-spin" /> : <Download />} PDF
+          </Button>
+          <Button variant="outline" disabled={!!printing} title={tr('Новое письмо, PDF уже прикреплён')} onClick={() => void pdf('letter')}>
+            {printing === 'letter' ? <Loader2 className="animate-spin" /> : <Mail />} {tr('Написать письмо')}
           </Button>
           {can('cancel') && (
             <Button variant="ghost" className="sm:ml-auto" disabled={step.isPending} onClick={() => setDialog('cancel')}>

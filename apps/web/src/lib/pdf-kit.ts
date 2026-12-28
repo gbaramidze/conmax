@@ -1,5 +1,7 @@
 // Общие кирпичики для PDF, собираемых в браузере (pdf-lib): шрифты с кириллицей и грузинским, перенос строк, картинки в JPEG.
 // Библиотека и шрифты подгружаются только при выгрузке, поэтому в основной бандл не попадают.
+import type { PDFPage } from 'pdf-lib'
+import { tr } from '@/lib/tr'
 
 export type Rgb = [number, number, number]
 export const rgb = (r: number, g: number, b: number): Rgb => [r / 255, g / 255, b / 255]
@@ -23,28 +25,63 @@ export interface Loaded {
   h: number
 }
 
-/** Скачивает картинку по адресу, уменьшает и перекодирует в JPEG на белом фоне; при ошибке — null (в PDF останется пустая рамка). */
-export async function loadJpeg(url: string, maxPx: number): Promise<Loaded | null> {
+/**
+ * Скачивает картинку по адресу, уменьшает и перекодирует в JPEG на белом фоне; при ошибке — null (в PDF останется пустая рамка).
+ * `maxBytes` — больше этого картинка весить не должна: не помещается — уменьшаем ещё.
+ */
+export async function loadJpeg(url: string, maxPx: number, maxBytes = Infinity): Promise<Loaded | null> {
   try {
     const blob = await (await fetch(url)).blob()
     const bmp = await createImageBitmap(blob)
-    const scale = Math.min(1, maxPx / Math.max(bmp.width, bmp.height))
-    const w = Math.max(1, Math.round(bmp.width * scale))
-    const h = Math.max(1, Math.round(bmp.height * scale))
     const canvas = document.createElement('canvas')
-    canvas.width = w
-    canvas.height = h
     const ctx = canvas.getContext('2d')
     if (!ctx) return null
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(0, 0, w, h)
-    ctx.drawImage(bmp, 0, 0, w, h)
-    bmp.close()
-    const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
-    return out ? { bytes: new Uint8Array(await out.arrayBuffer()), w, h } : null
+    let scale = Math.min(1, maxPx / Math.max(bmp.width, bmp.height))
+    for (let attempt = 0; ; attempt++) {
+      const w = Math.max(1, Math.round(bmp.width * scale))
+      const h = Math.max(1, Math.round(bmp.height * scale))
+      canvas.width = w
+      canvas.height = h
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, w, h)
+      ctx.drawImage(bmp, 0, 0, w, h)
+      const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+      if (out && out.size > maxBytes && attempt < 5) {
+        scale *= Math.min(0.9, Math.sqrt(maxBytes / out.size))
+        continue
+      }
+      bmp.close()
+      return out ? { bytes: new Uint8Array(await out.arrayBuffer()), w, h } : null
+    }
   } catch {
     return null
   }
+}
+
+/** Фото среди файлов. DWG тоже бывает с типом image/…, поэтому типы перечислены поимённо. */
+export const isPhoto = (f: { name: string; mime: string }) =>
+  /^image\/(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(f.mime) || (!f.mime.startsWith('image/') && /\.(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(f.name))
+
+export interface PdfPhoto {
+  caption: string
+  img: Loaded | null
+}
+
+/** Столько места в PDF отдаём всем фото вместе: письмо принимает вложения до 3 МБ, и PDF должен в него проходить. */
+const PHOTOS_MAX_BYTES = 2.4 * 1024 * 1024
+
+/** Загружает фото из вложений для `drawPhotos`; остальные файлы пропускает. По три за раз, чтобы телефону хватило памяти. */
+export async function loadPhotos(files: { name: string; mime: string; storage_key: string; caption?: string }[], urlOf: (storageKey: string) => Promise<string>): Promise<PdfPhoto[]> {
+  const photos = files.filter(isPhoto)
+  const out: PdfPhoto[] = []
+  for (let i = 0; i < photos.length; i += 3) {
+    const part = photos.slice(i, i + 3).map(async (f) => ({
+      caption: f.caption ?? f.name,
+      img: await urlOf(f.storage_key).then((url) => loadJpeg(url, 1600, PHOTOS_MAX_BYTES / photos.length), () => null),
+    }))
+    out.push(...(await Promise.all(part)))
+  }
+  return out
 }
 
 /**
@@ -124,5 +161,46 @@ export async function createPdfKit() {
   }
 
   const color = (c: Rgb) => pdfRgb(c[0], c[1], c[2])
-  return { pdf, toRuns, widthOf, wrap, fit, color }
+
+  /**
+   * Фото с подписями: одно-два — во всю ширину, больше — в два столбца.
+   * `newPage` открывает лист, рисует на нём свой заголовок и говорит, с какой отметки (от верха) начинать.
+   */
+  const drawPhotos = async (photos: PdfPhoto[], o: { x: number; w: number; bottom: number; newPage: (first: boolean) => { page: PDFPage; top: number } }) => {
+    if (photos.length === 0) return
+    const GAP = 12
+    const CAPTION = 16
+    const cols = photos.length > 2 ? 2 : 1
+    const w = (o.w - (cols - 1) * GAP) / cols
+    let { page, top: y } = o.newPage(true)
+    const perPage = photos.length === 1 ? 1 : cols === 1 ? 2 : 3
+    const maxH = (o.bottom - y - (perPage - 1) * GAP) / perPage - CAPTION
+    const label = (s: string, x: number, top: number, size: number) => {
+      let cx = x
+      for (const run of toRuns(s, false)) {
+        page.drawText(run.text, { x: cx, y: page.getHeight() - top - size * 0.8, size, font: run.font, color: color(MUTED) })
+        cx += run.font.widthOfTextAtSize(run.text, size)
+      }
+    }
+    for (let i = 0; i < photos.length; i += cols) {
+      const row = photos.slice(i, i + cols)
+      // высота ряда — по самому высокому фото, но не больше своей доли листа
+      const h = Math.min(maxH, Math.max(...row.map((p) => (p.img ? (w * p.img.h) / p.img.w : 60))))
+      // полпункта запаса: ряды ровно в долю листа не должны уходить на следующий из-за округления
+      if (y + h + CAPTION > o.bottom + 0.5) ({ page, top: y } = o.newPage(false))
+      for (const [k, p] of row.entries()) {
+        const x = o.x + k * (w + GAP)
+        page.drawRectangle({ x, y: page.getHeight() - y - h, width: w, height: h, color: color(SOFT), borderColor: color(LINE), borderWidth: 0.7 })
+        if (p.img) {
+          const scale = Math.min(w / p.img.w, h / p.img.h)
+          const dw = p.img.w * scale
+          const dh = p.img.h * scale
+          page.drawImage(await pdf.embedJpg(p.img.bytes), { x: x + (w - dw) / 2, y: page.getHeight() - y - h + (h - dh) / 2, width: dw, height: dh })
+        } else label(fit(tr('Фото не открылось. Файл есть в CONMAX.'), 9, w - 16), x + 8, y + h / 2 - 5, 9)
+        label(fit(p.caption, 8, w), x, y + h + 4, 8)
+      }
+      y += h + CAPTION + GAP
+    }
+  }
+  return { pdf, toRuns, widthOf, wrap, fit, color, drawPhotos }
 }

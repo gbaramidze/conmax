@@ -1,73 +1,36 @@
 // Decision Sheet (дан. 3 процедуры PR-01) — лист решения о закупке в PDF, собирается в браузере из карточки заявки:
 // что покупаем, у кого и почему, сравнение предложений, уровень согласования по порогу, решения согласующих с датами,
 // подтверждение инициатора, заказ. Решения согласующих — электронные (журнал заявки), лист их фиксирует для архива и 1C.
-// Шрифты Noto Sans (латиница, кириллица, обычный и жирный) и Noto Sans Georgian; pdf-lib грузится только при нажатии.
+// В конце — фото: позиций заявки и приложенные к ней. Шрифты и pdf-lib грузятся только при нажатии (`lib/pdf-kit`).
 
-import type { PDFFont, PDFPage } from 'pdf-lib'
+import type { PDFPage } from 'pdf-lib'
 import { symbolOf } from '@/features/projects/currency'
 import { currentLocale } from '@/lib/i18n'
+import { createPdfKit, loadPhotos, rgb, type Rgb } from '@/lib/pdf-kit'
 import { tr, trData } from '@/lib/tr'
 import { inBase, quoteTotal, REQUEST_STATUSES, TIERS, type RequestDetail } from './api'
 
-type Face = { font: PDFFont; chars: Set<number> }
-
-async function loadFonts() {
-  const urls = await Promise.all([
-    import('@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url'),
-    import('@fontsource/noto-sans/files/noto-sans-cyrillic-400-normal.woff?url'),
-    import('@fontsource/noto-sans-georgian/files/noto-sans-georgian-georgian-400-normal.woff?url'),
-    import('@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff?url'),
-    import('@fontsource/noto-sans/files/noto-sans-cyrillic-700-normal.woff?url'),
-  ])
-  return Promise.all(urls.map(async (m) => new Uint8Array(await (await fetch(m.default)).arrayBuffer())))
-}
-
 const A4 = { w: 595.28, h: 841.89 }
 const M = 40
-const INK = [0.1, 0.12, 0.14] as const
-const MUTED = [0.42, 0.44, 0.43] as const
-const GREEN = [0.06, 0.45, 0.25] as const
-const LINE = [0.85, 0.86, 0.85] as const
+const INK = rgb(26, 31, 36)
+const MUTED = rgb(107, 112, 110)
+const GREEN = rgb(15, 115, 64)
+const LINE = rgb(217, 219, 217)
 
-export async function downloadDecisionSheet(r: RequestDetail): Promise<void> {
-  const [{ PDFDocument, rgb }, fontkit, bytes] = await Promise.all([import('pdf-lib'), import('@pdf-lib/fontkit'), loadFonts()])
-  const pdf = await PDFDocument.create()
-  pdf.registerFontkit(fontkit.default)
-  const fonts = await Promise.all(bytes.map((b) => pdf.embedFont(b, { subset: true })))
-  const face = (f: PDFFont): Face => ({ font: f, chars: new Set(f.getCharacterSet()) })
-  const regular = [face(fonts[0]), face(fonts[1]), face(fonts[2])]
-  const bold = [face(fonts[3]), face(fonts[4]), face(fonts[2])]
-  const color = (c: readonly [number, number, number]) => rgb(c[0], c[1], c[2])
+/** Фото заявки: сначала позиции (подпись — название позиции), затем приложенные картинки. Один файл — один раз. */
+function photoFiles(r: RequestDetail) {
+  const lines = r.lines.flatMap((l) => (l.photo?.storage_key ? [{ ...l.photo, caption: l.name }] : []))
+  const all = [...lines, ...r.files.map((f) => ({ ...f, caption: f.name }))]
+  return all.filter((f, i) => all.findIndex((x) => x.file_id === f.file_id) === i)
+}
 
-  // текст кусками по шрифтам (символы без шрифта пропускаются)
-  const runs = (text: string, faces: Face[]) => {
-    const out: { text: string; font: PDFFont }[] = []
-    for (const ch of text) {
-      const f = faces.find((x) => x.chars.has(ch.codePointAt(0)!))
-      if (!f) continue
-      const last = out[out.length - 1]
-      if (last && last.font === f.font) last.text += ch
-      else out.push({ text: ch, font: f.font })
-    }
-    return out
-  }
-  const width = (text: string, faces: Face[], size: number) => runs(text, faces).reduce((w, x) => w + x.font.widthOfTextAtSize(x.text, size), 0)
-  const wrap = (text: string, faces: Face[], size: number, max: number): string[] => {
-    const lines: string[] = []
-    for (const para of text.split('\n')) {
-      let cur = ''
-      for (const word of para.split(' ')) {
-        const next = cur ? `${cur} ${word}` : word
-        if (width(next, faces, size) <= max || !cur) cur = next
-        else {
-          lines.push(cur)
-          cur = word
-        }
-      }
-      lines.push(cur)
-    }
-    return lines
-  }
+export async function downloadDecisionSheet(r: RequestDetail, urlOf: (storageKey: string) => Promise<string>): Promise<void> {
+  const [kit, photos] = await Promise.all([createPdfKit(), loadPhotos(photoFiles(r), urlOf)])
+  const { pdf, toRuns, color } = kit
+  const regular = false
+  const bold = true
+  const width = (text: string, strong: boolean, size: number) => kit.widthOf(text, size, strong)
+  const wrap = (text: string, strong: boolean, size: number, max: number) => kit.wrap(text, size, max, strong)
 
   let page: PDFPage = pdf.addPage([A4.w, A4.h])
   let y = A4.h - M
@@ -77,14 +40,14 @@ export async function downloadDecisionSheet(r: RequestDetail): Promise<void> {
       y = A4.h - M
     }
   }
-  const draw = (text: string, x: number, yy: number, size: number, faces = regular, c: readonly [number, number, number] = INK) => {
+  const draw = (text: string, x: number, yy: number, size: number, faces: boolean = regular, c: Rgb = INK) => {
     let cx = x
-    for (const part of runs(text, faces)) {
+    for (const part of toRuns(text, faces)) {
       page.drawText(part.text, { x: cx, y: yy, size, font: part.font, color: color(c) })
       cx += part.font.widthOfTextAtSize(part.text, size)
     }
   }
-  const para = (text: string, size = 10, faces = regular, c: readonly [number, number, number] = INK, indent = 0) => {
+  const para = (text: string, size = 10, faces: boolean = regular, c: Rgb = INK, indent = 0) => {
     for (const line of wrap(text, faces, size, A4.w - 2 * M - indent)) {
       newPageIfNeeded(size + 4)
       draw(line, M + indent, y - size, size, faces, c)
@@ -117,7 +80,7 @@ export async function downloadDecisionSheet(r: RequestDetail): Promise<void> {
   const table = (cols: { title: string; w: number; right?: boolean }[], rows: { cells: string[]; strong?: boolean }[]) => {
     const total = A4.w - 2 * M
     const xs = cols.reduce<number[]>((acc, _c, i) => [...acc, i === 0 ? M : acc[i - 1] + cols[i - 1].w * total], [])
-    const row = (cells: string[], faces: Face[], c: readonly [number, number, number], size: number) => {
+    const row = (cells: string[], faces: boolean, c: Rgb, size: number) => {
       const wrapped = cells.map((cell, i) => wrap(cell || '—', faces, size, cols[i].w * total - 8))
       const h = Math.max(...wrapped.map((l) => l.length)) * (size + 3) + 6
       newPageIfNeeded(h)
@@ -223,10 +186,10 @@ export async function downloadDecisionSheet(r: RequestDetail): Promise<void> {
     const word = (s: string) => (s === 'approved' ? tr('Одобрено') : s === 'rejected' ? tr('Не согласовано') : s === 'cancelled' ? tr('не потребовалось') : tr('ждём решения'))
     table(
       [
-        { title: tr('Согласующий'), w: 0.3 },
-        { title: tr('Решение'), w: 0.18 },
+        { title: tr('Согласующий'), w: 0.28 },
+        { title: tr('Решение'), w: 0.22 },
         { title: tr('Дата и время'), w: 0.2 },
-        { title: tr('Комментарий'), w: 0.32 },
+        { title: tr('Комментарий'), w: 0.3 },
       ],
       round.map((a) => ({ strong: a.status === 'approved', cells: [`${a.name}${a.job_title ? `\n${trData(a.job_title)}` : ''}`, word(a.status), dateTime(a.decided_at), a.note] })),
     )
@@ -242,6 +205,18 @@ export async function downloadDecisionSheet(r: RequestDetail): Promise<void> {
 
   y -= 10
   para(tr('Решения согласующих приняты электронно в CONMAX и хранятся в журнале заявки {{key}}.', { key: r.key }), 8.5, regular, MUTED)
+
+  await kit.drawPhotos(photos, {
+    x: M,
+    w: A4.w - 2 * M,
+    bottom: A4.h - M - 6,
+    newPage: (first) => {
+      page = pdf.addPage([A4.w, A4.h])
+      y = A4.h - M
+      if (first) heading(tr('Фото'))
+      return { page, top: A4.h - y }
+    },
+  })
 
   // номера страниц
   const pages = pdf.getPages()

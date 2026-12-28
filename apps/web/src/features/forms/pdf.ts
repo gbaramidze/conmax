@@ -2,7 +2,7 @@ import { formStatus, type FormRecord } from '@/features/forms/api'
 import { PLACE_MODES, PRIORITIES, PRIORITY_LABELS, type FormField, type PlaceMode, type PlaceValue } from '@/features/forms/schema'
 import { orderKey, type LocationRow } from '@/features/locations/api'
 import { currentLocale } from '@/lib/i18n'
-import { createPdfKit, rgb, type Rgb } from '@/lib/pdf-kit'
+import { createPdfKit, loadPhotos, rgb, type Rgb } from '@/lib/pdf-kit'
 import { tr, trData } from '@/lib/tr'
 
 // Бланк повторяет образец заказчика «PMP Site Instruction A4»: размеры, цвета и порядок разделов взяты из него.
@@ -79,12 +79,14 @@ export interface FormPdfInput {
   contractors: Tick[]
   /** Остальные получатели поимённо */
   others: string[]
+  /** Временный адрес файла из хранилища: приложенные фото печатаются листами после бланка */
+  urlOf: (storageKey: string) => Promise<string>
 }
 
-/** Заполненная форма на A4. Можно распечатать и повесить на этаже. */
+/** Заполненная форма на A4, приложенные фото — следующими листами. Можно распечатать и повесить на этаже. */
 export async function buildFormPdf(input: FormPdfInput): Promise<Blob> {
   const { record: r } = input
-  const { pdf, toRuns, widthOf, wrap, fit, color } = await createPdfKit()
+  const [{ pdf, toRuns, widthOf, wrap, fit, color, drawPhotos }, photos] = await Promise.all([createPdfKit(), loadPhotos(r.files.flatMap((f) => f.file ?? []), input.urlOf)])
   let page!: ReturnType<typeof pdf.addPage>
   let y = TOP
   /** Плотный вид: клетки ниже — когда бланк иначе не помещается на лист */
@@ -407,6 +409,20 @@ export async function buildFormPdf(input: FormPdfInput): Promise<Blob> {
     draw(minH)
     if (pdf.getPageCount() === 1) break
   }
+
+  await drawPhotos(photos, {
+    x: X,
+    w: CW,
+    bottom: BOTTOM,
+    newPage: (first) => {
+      newPage()
+      if (first) {
+        band(tr('Фото'), 0)
+        y += 10
+      }
+      return { page, top: y }
+    },
+  })
 
   const all = pdf.getPages()
   all.forEach((p, i) => {
