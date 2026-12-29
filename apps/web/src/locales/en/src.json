@@ -8156,5 +8156,8 @@
  "Тёмная часть полосы — уже выполнено, светлая — план.": "The dark part of the bar is done, the light part is planned.",
  "{{n}} квартал": "Q{{n}}",
  "За год": "Full year",
- "До {{month}} уже выполнено {{sum}} — в таблицу не входит.": "{{sum}} was done before {{month}} — not included in the table."
+ "До {{month}} уже выполнено {{sum}} — в таблицу не входит.": "{{sum}} was done before {{month}} — not included in the table.",
+ "Резерва в новом файле нет": "The new file has no contingency",
+ "Оставить резерв в бюджете": "Keep the contingency in the budget",
+ "Сумма и план по месяцам останутся прежними и прибавятся к бюджету из файла. Если номер занят другим разделом, резерв получит первый свободный.": "The amount and monthly plan stay as they were and are added to the budget from the file. If its number is taken by another section, the contingency gets the next free one."
 }

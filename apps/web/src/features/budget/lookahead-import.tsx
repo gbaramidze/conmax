@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { budgetErrorText, createDraft, fmtMoney, importLookahead, setBudgetSize, type BudgetModel, type BudgetSettings, type BudgetVersion, type CbsItem } from './api'
 import { readSheets, type Sheet } from './read-sheets'
 import { addMonths, monthLong, THIS_MONTH } from './months'
-import { buildPayload, detectCodeMap, detectLayout, detectSize, parseLookahead, planRenumbering, type Layout, type OldRef } from './lookahead-parse'
+import { buildPayload, detectCodeMap, detectLayout, detectSize, parseLookahead, planRenumbering, planReserve, type Layout, type OldRef } from './lookahead-parse'
 
 const NONE = '__none__'
 
@@ -37,7 +37,7 @@ export function LookaheadImportDialog({
   const closedThrough = settings.closed_through
   const { base, rate } = useDisplayCurrency()
   const otherCode = otherCurrency(base)
-  const [file, setFile] = useState<{ name: string; sheets: { sheet: Sheet; layout: Layout }[]; codeMap: Map<string, OldRef>; size: { keys: number | null; area: number | null } } | null>(null)
+  const [file, setFile] = useState<{ name: string; sheets: { sheet: Sheet; layout: Layout }[]; codeMap: Map<string, OldRef>; size: { keys: number | null; area: number | null }; all: Sheet[] } | null>(null)
   const [sheetIdx, setSheetIdx] = useState(0)
   const [closed, setClosed] = useState<string>(NONE)
   // валюта сумм в файле; если не основная — пересчёт по курсу проекта (лари за 1 доллар)
@@ -46,6 +46,8 @@ export function LookaheadImportDialog({
   const [versionName, setVersionName] = useState('')
   // null — человек не трогал флажок: при новой нумерации лишние статьи убираем, при обычной загрузке оставляем
   const [removeChoice, setRemoveChoice] = useState<boolean | null>(null)
+  // резерв, которого нет в новом файле: по умолчанию остаётся в бюджете
+  const [keepReserve, setKeepReserve] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -55,7 +57,16 @@ export function LookaheadImportDialog({
   const closeOptions = useMemo(() => (current ? current.layout.months.map((m) => m.month).filter((m) => m <= lastClosable) : []), [current, lastClosable])
   const result = useMemo(() => (parsed ? buildPayload(parsed, closed === NONE ? null : closed, factor) : null), [parsed, closed, factor])
 
-  const plan = useMemo(() => (parsed && file ? planRenumbering(parsed, file.codeMap, items) : null), [parsed, file, items])
+  const found = useMemo(() => (parsed && file ? planRenumbering(parsed, file.codeMap, items) : null), [parsed, file, items])
+  const reserve = useMemo(() => {
+    const bac = new Map(model.rows.map((r) => [r.id, r.bac]))
+    return parsed && file && found ? planReserve(parsed, found.missing, items, file.all).map((x) => ({ ...x, amount: bac.get(x.item.id) ?? 0 })) : []
+  }, [parsed, file, found, items, model])
+  const plan = useMemo(() => {
+    if (!found || !keepReserve || reserve.length === 0) return found
+    const kept = new Set(reserve.map((x) => x.item.id))
+    return { recode: found.recode, missing: found.missing.filter((x) => !kept.has(x.id)) }
+  }, [found, reserve, keepReserve])
   const removeMissing = removeChoice ?? (plan !== null && plan.recode.length > 0)
   const missingList = useMemo(() => {
     const bac = new Map(model.rows.map((r) => [r.id, r.bac]))
@@ -83,8 +94,9 @@ export function LookaheadImportDialog({
         setError(tr('В файле не нашлось листа с раскладкой. Нужна строка заголовков с колонками «N» (код), «Grand Budget» или «Budget» (бюджет) и месяцами.'))
         return
       }
-      setFile({ name: f.name, sheets, codeMap: detectCodeMap(all), size: detectSize(all) })
+      setFile({ name: f.name, sheets, codeMap: detectCodeMap(all), size: detectSize(all), all })
       setRemoveChoice(null)
+      setKeepReserve(true)
       setSheetIdx(0)
       const p = parseLookahead(sheets[0].sheet.rows, sheets[0].layout)
       const auto = p.lastFactMonth && p.lastFactMonth <= lastClosable ? p.lastFactMonth : closedThrough ? closedThrough.slice(0, 7) : null
@@ -108,7 +120,7 @@ export function LookaheadImportDialog({
       const r = await importLookahead(versionId, {
         ...result.payload,
         items: result.payload.items.map((x) => ({ ...x, source_code: oldCode.get(x.code) ?? x.source_code ?? known.get(x.code) ?? null })),
-        recode: plan.recode.map(({ from, to }) => ({ from, to })),
+        recode: [...plan.recode.map(({ from, to }) => ({ from, to })), ...(keepReserve ? reserve.filter((x) => x.to !== x.item.code).map((x) => ({ from: x.item.code, to: x.to })) : [])],
         missing: plan.missing.map((x) => x.code),
         remove_missing: removeMissing,
       })
@@ -249,6 +261,24 @@ export function LookaheadImportDialog({
                     ))}
                   </ul>
                 </details>
+              )}
+
+              {reserve.length > 0 && (
+                <div className="rounded-md border p-3 text-sm">
+                  <p className="font-medium">{tr('Резерва в новом файле нет')}</p>
+                  <label className="mt-2 flex cursor-pointer items-start gap-2">
+                    <input type="checkbox" className="mt-1" checked={keepReserve} onChange={(e) => setKeepReserve(e.target.checked)} />
+                    <span>
+                      {tr('Оставить резерв в бюджете')}
+                      {reserve.map((x) => (
+                        <span key={x.item.id} className="block">
+                          {x.to !== x.item.code && <span className="ident text-muted-foreground line-through">{x.item.code}</span>} <span className="ident font-medium">{x.to}</span> {x.item.name} — <span className="font-medium">{fmtMoney(x.amount)}</span>
+                        </span>
+                      ))}
+                      <span className="block text-xs text-muted-foreground">{tr('Сумма и план по месяцам останутся прежними и прибавятся к бюджету из файла. Если номер занят другим разделом, резерв получит первый свободный.')}</span>
+                    </span>
+                  </label>
+                </div>
               )}
 
               {plan && plan.missing.length > 0 && (

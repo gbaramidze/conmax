@@ -213,6 +213,8 @@ export interface ProjectItem {
   code: string
   name: string
   source_code?: string | null
+  parent_id?: string | null
+  cost_type?: string
 }
 
 export interface Renumbering {
@@ -247,6 +249,31 @@ export function planRenumbering(p: Parsed, map: Map<string, OldRef>, items: Proj
     return target.has(x.code.toLowerCase()) || (recode.length > 0 && normName(x.name) !== normName(it.name))
   })
   return { recode, missing }
+}
+
+const sectionNo = (code: string) => (/^\d{1,3}(\.|$)/.test(code) ? Number(code.split('.')[0]) : 0)
+
+/**
+ * Резерв (Contingency), которого нет в новом файле: его можно оставить. Если его номер в файле занят другим разделом —
+ * первый свободный номер после всех разделов, включая те, что есть только в других листах той же нумерации (16 «Pre-opening»).
+ */
+export function planReserve(p: Parsed, missing: ProjectItem[], items: ProjectItem[], sheets: { rows: Cell[][] }[]): { item: ProjectItem; to: string }[] {
+  if (p.items.some((it) => it.costType === 'contingency')) return []
+  const parents = new Set(items.map((x) => x.parent_id))
+  const reserve = missing.filter((x) => x.cost_type === 'contingency' && !x.parent_id && !parents.has(x.id))
+  if (reserve.length === 0) return []
+  const codes = new Set(p.items.map((it) => it.code.toLowerCase()))
+  const sections = new Set([...codes].map(sectionNo))
+  let last = Math.max(...sections, ...items.map((x) => sectionNo(x.code)))
+  for (const { rows } of sheets) {
+    const first = rows.map((r) => readCode((r ?? []).find((c) => c !== null && c !== undefined && c !== '') ?? null)).filter((c) => c !== null && !c.numeric).map((c) => c!.text.toLowerCase())
+    // лист с той же нумерацией: в нём есть хотя бы половина кодов файла
+    if (new Set(first.filter((c) => codes.has(c))).size * 2 >= codes.size) last = Math.max(last, ...first.map(sectionNo))
+  }
+  return reserve.map((item) => {
+    const n = sectionNo(item.code)
+    return { item, to: n > 0 && sections.has(n) ? String(++last) : item.code }
+  })
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
