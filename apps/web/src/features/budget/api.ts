@@ -46,6 +46,9 @@ export interface BudgetForecast {
 export interface BudgetSettings {
   /** Первое число последнего закрытого месяца; null — закрытых нет */
   closed_through: string | null
+  /** Число номеров и общая площадь, м² — для цены за номер и за метр; null — не заданы */
+  keys_count: number | null
+  gross_area: number | null
 }
 export interface BudgetVersion {
   id: string
@@ -211,9 +214,9 @@ export const budgetSettingsQuery = (projectId: string) =>
   queryOptions({
     queryKey: ['budget', 'settings', projectId],
     queryFn: async (): Promise<BudgetSettings> => {
-      const { data, error } = await supabase.from('budget_settings').select('closed_through').eq('project_id', projectId).maybeSingle()
+      const { data, error } = await supabase.from('budget_settings').select('closed_through, keys_count, gross_area').eq('project_id', projectId).maybeSingle()
       if (error) throw error
-      return { closed_through: data?.closed_through ?? null }
+      return { closed_through: data?.closed_through ?? null, keys_count: data?.keys_count ?? null, gross_area: data?.gross_area == null ? null : Number(data.gross_area) }
     },
   })
 
@@ -243,9 +246,11 @@ export const BUDGET_ERROR_TEXT: Record<string, string> = {
   version_locked: tr('Утверждённую версию менять нельзя — создайте черновик.'),
   budget_empty: tr('В бюджете нет ни одной суммы.'),
   bad_amount: tr('Проверьте сумму.'),
+  bad_size: tr('Число номеров и площадь должны быть больше нуля.'),
   rate_required: tr('Чтобы вводить суммы в другой валюте, укажите курс в карточке проекта.'),
   currency_invalid: tr('Эта валюта не поддерживается: доступны лари и доллар.'),
   bad_rows: tr('Не удалось разобрать строки файла.'),
+  code_taken: tr('Новый код уже занят другой статьёй проекта. Обновите страницу и загрузите файл ещё раз.'),
   commitment_not_found: tr('Договор не найден.'),
   actual_not_found: tr('Запись факта не найдена.'),
   activity_not_found: tr('Выберите работы графика (суммарные работы не подходят).'),
@@ -393,10 +398,25 @@ export async function reopenMonth(projectId: string) {
   const { error } = await supabase.rpc('reopen_budget_month', { p_project: projectId })
   if (error) fail(error)
 }
-export async function importLookahead(versionId: string, payload: unknown): Promise<{ rows: number; created: number; updated: number; actuals: number; forecast: number }> {
+export async function setBudgetSize(projectId: string, keys: number | null, area: number | null) {
+  const { error } = await supabase.rpc('set_budget_size', { p_project: projectId, p_keys: (keys ?? null) as never, p_area: (area ?? null) as never })
+  if (error) fail(error)
+}
+export interface LookaheadResult {
+  rows: number
+  created: number
+  updated: number
+  actuals: number
+  forecast: number
+  /** Статей перенесено на новые коды, удалено и оставлено (на них есть ссылки) */
+  recoded: number
+  removed: number
+  kept: string[]
+}
+export async function importLookahead(versionId: string, payload: unknown): Promise<LookaheadResult> {
   const { data, error } = await supabase.rpc('import_budget_lookahead', { p_version: versionId, p_payload: payload as never })
   if (error) fail(error)
-  return data as unknown as { rows: number; created: number; updated: number; actuals: number; forecast: number }
+  return data as unknown as LookaheadResult
 }
 
 // ---------------------------------------------------------------------------
@@ -488,9 +508,12 @@ export interface BudgetModel {
 
 export const fmtMoney = (n: number) => new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 0 }).format(Math.round(toDisplay(n)))
 
+/** Расхождение меньше этого — копейки округления и пересчёта валюты, а не перерасход */
+export const MONEY_TOLERANCE = 10
+
 export function lightOf(bac: number, eac: number): Light {
   if (bac === 0 && eac === 0) return 'none'
-  if (eac <= bac) return 'green'
+  if (eac - bac < MONEY_TOLERANCE) return 'green'
   if (bac > 0 && eac <= bac * 1.05) return 'yellow'
   return 'red'
 }

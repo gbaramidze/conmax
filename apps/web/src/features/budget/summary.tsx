@@ -10,12 +10,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ExportButton } from '@/features/export/export-button'
-import { budgetErrorText, fmtMoney, setEtc, type BudgetActual, type BudgetCommitment, type BudgetEtc, type BudgetForecast, type BudgetModel, type BudgetRow, type CbsItem, type Light } from './api'
+import { budgetErrorText, fmtMoney, setEtc, type BudgetActual, type BudgetCommitment, type BudgetEtc, type BudgetForecast, type BudgetModel, type BudgetRow, type BudgetSettings, type CbsItem, type Light } from './api'
 import { Donut } from './donut'
 import { explainOverrun, type WhyContext } from './explain'
 import { ItemDialog } from './item-dialog'
-import { fullMoney, itemLabel, money, pct, sectionSlices } from './lookahead-model'
+import { isBalanced, fullMoney, itemLabel, money, pct, sectionSlices } from './lookahead-model'
 import { Money as Amount, Phrase } from './money'
+import { SizeCard } from './size-card'
 
 const LIGHT: Record<Light, { dot: string; chip: string; label: string }> = {
   green: { dot: 'bg-green-500', chip: 'bg-green-500/10 text-green-700 dark:text-green-400', label: tr('В бюджете') },
@@ -39,7 +40,7 @@ export function BudgetSummary({
   actuals,
   etc,
   forecast,
-  closedThrough,
+  settings,
   canEdit,
 }: {
   projectId: string
@@ -50,9 +51,10 @@ export function BudgetSummary({
   actuals: BudgetActual[]
   etc: BudgetEtc[]
   forecast: BudgetForecast[]
-  closedThrough: string | null
+  settings: BudgetSettings
   canEdit: boolean
 }) {
+  const closedThrough = settings.closed_through
   const [detail, setDetail] = useState<BudgetRow | null>(null)
   const [etcFor, setEtcFor] = useState<BudgetRow | null>(null)
   const [showTable, setShowTable] = useState(false)
@@ -83,6 +85,7 @@ export function BudgetSummary({
       )}
 
       <Verdict model={model} />
+      <SizeCard projectId={projectId} bac={model.total.bac} settings={settings} canEdit={canEdit} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Donut title={tr('Из чего состоит бюджет')} hint={tr('Доля каждого раздела в бюджете')} slices={sectionSlices(model.rows, byId, (id) => rowById.get(id)?.bac ?? 0)} totalLabel={tr('бюджет')} />
         <Donut title={tr('Куда уже ушли деньги')} hint={tr('Выполнено по актам, по разделам')} slices={sectionSlices(model.rows, byId, (id) => rowById.get(id)?.actual ?? 0)} totalLabel={tr('выполнено')} />
@@ -130,7 +133,10 @@ export function BudgetSummary({
 // ---------------------------------------------------------------------------
 function Verdict({ model }: { model: BudgetModel }) {
   const t = model.total
-  const over = t.eac - t.bac
+  // копейки округления не показываем ни как нехватку, ни как остаток
+  const raw = t.eac - t.bac
+  const exact = isBalanced(raw)
+  const over = exact ? 0 : raw
   const light = t.light
   const scale = Math.max(t.bac, t.eac, 1)
   const answer =
@@ -147,7 +153,9 @@ function Verdict({ model }: { model: BudgetModel }) {
       <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
         <Phrase
           build={(m) =>
-            over > 0.5
+            exact
+              ? tr('По прогнозу проект обойдётся в {{eac}} — ровно по бюджету.', { eac: m(t.eac) })
+              : over > 0.5
               ? tr('По прогнозу проект обойдётся в {{eac}} — на {{diff}} больше бюджета {{bac}}.', { eac: m(t.eac), diff: m(over), bac: m(t.bac) })
               : tr('По прогнозу проект обойдётся в {{eac}} — на {{diff}} меньше бюджета {{bac}}.', { eac: m(t.eac), diff: m(-over), bac: m(t.bac) })
           }
@@ -174,7 +182,7 @@ function Verdict({ model }: { model: BudgetModel }) {
           swatch={over > 0.5 ? 'bg-red-500' : 'bg-green-600'}
           label={over > 0.5 ? tr('Не хватит') : tr('Останется')}
           value={Math.abs(over)}
-          hint={over > 0.5 ? tr('столько придётся найти или сократить') : tr('с учётом резерва, который пока не понадобился')}
+          hint={over > 0.5 ? tr('столько придётся найти или сократить') : exact ? tr('план расходов совпадает с бюджетом') : tr('с учётом резерва, который пока не понадобился')}
           tone={over > 0.5 ? 'bad' : 'good'}
         />
       </dl>

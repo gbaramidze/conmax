@@ -6,12 +6,12 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ExportButton } from '@/features/export/export-button'
-import { budgetErrorText, closeMonth, reopenMonth, setForecast, spreadForecast, type BudgetActual, type BudgetForecast, type BudgetModel, type BudgetRow, type BudgetVersion, type CbsItem } from './api'
+import { budgetErrorText, closeMonth, reopenMonth, setForecast, spreadForecast, type BudgetActual, type BudgetForecast, type BudgetModel, type BudgetRow, type BudgetSettings, type BudgetVersion, type CbsItem } from './api'
 import { CloseMonthDialog, SpreadDialog } from './lookahead-dialogs'
 import { LookaheadImportDialog } from './lookahead-import'
 import { Donut } from './donut'
 import { buildLookahead, sectionSlices, SLICE_COLORS } from './lookahead-model'
-import { MonthChart, SectionList, SummaryCard, TodoCard } from './lookahead-overview'
+import { MonthChart, QuarterTable, SectionList, SummaryCard, TodoCard } from './lookahead-overview'
 import { MonthTable } from './lookahead-table'
 import { addMonths, monthLong, THIS_MONTH } from './months'
 
@@ -22,7 +22,7 @@ interface Props {
   versions: BudgetVersion[]
   actuals: BudgetActual[]
   forecast: BudgetForecast[]
-  closedThrough: string | null
+  settings: BudgetSettings
   canEdit: boolean
   canApprove: boolean
   canRecord: boolean
@@ -32,7 +32,8 @@ interface Props {
  * Раскладка бюджета по месяцам. «Обзор» — для всех: итог одной фразой, что нужно сделать, график по месяцам, разделы.
  * «Таблица по месяцам» — для экономиста, как в Excel: закрытые месяцы — факт, открытые — план, правится по нажатию.
  */
-export function LookaheadTab({ projectId, items, model, versions, actuals, forecast, closedThrough, canEdit, canApprove, canRecord }: Props) {
+export function LookaheadTab({ projectId, items, model, versions, actuals, forecast, settings, canEdit, canApprove, canRecord }: Props) {
+  const closedThrough = settings.closed_through
   const qc = useQueryClient()
   const { symbol: cur } = useDisplayCurrency()
   const data = useMemo(() => buildLookahead(items, model, forecast, actuals, closedThrough), [items, model, forecast, actuals, closedThrough])
@@ -70,7 +71,7 @@ export function LookaheadTab({ projectId, items, model, versions, actuals, forec
   // следующий месяц к закрытию: после закрытого, а если закрытых нет — прошлый
   const nextToClose = data.closed ? addMonths(data.closed, 1) : addMonths(THIS_MONTH, -1)
   const draft = versions.find((v) => v.status === 'draft') ?? null
-  const importDialog = importing && <LookaheadImportDialog projectId={projectId} draft={draft} closedThrough={closedThrough} onClose={() => setImporting(false)} onDone={refresh} />
+  const importDialog = importing && <LookaheadImportDialog projectId={projectId} items={items} model={model} draft={draft} settings={settings} onClose={() => setImporting(false)} onDone={refresh} />
 
   if (items.length === 0) {
     return (
@@ -145,6 +146,7 @@ export function LookaheadTab({ projectId, items, model, versions, actuals, forec
           <SummaryCard data={data} bac={model.total.bac} versionName={model.basis?.name ?? null} />
           <TodoCard data={data} rows={model.rows} byId={byId} canEdit={canEdit && nextToClose < THIS_MONTH} canRecord={canRecord} nextToClose={nextToClose} onCloseMonth={() => setClosing(true)} onSpread={(r) => setSpreadFor(r)} />
           <MonthChart data={data} />
+          <QuarterTable data={data} />
           <div className="grid gap-4 lg:grid-cols-2">
             <Donut title={tr('Сколько денег в каждом году')} hint={tr('Выполнено и запланировано, по годам')} slices={yearSlices} totalLabel={tr('бюджет')} />
             <Donut title={tr('Что ещё предстоит потратить')} hint={tr('План открытых месяцев, по разделам')} slices={sectionSlices(model.rows, byId, (id) => data.info.get(id)?.plan ?? 0)} totalLabel={tr('в плане')} />

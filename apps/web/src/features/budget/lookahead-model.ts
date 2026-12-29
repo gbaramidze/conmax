@@ -1,7 +1,7 @@
 import { displaySymbol, toDisplay } from '@/features/projects/display-currency'
 import { currentLocale } from '@/lib/i18n'
 import { tr } from '@/lib/tr'
-import { phasing, type BudgetActual, type BudgetForecast, type BudgetModel, type CbsItem } from './api'
+import { MONEY_TOLERANCE, phasing, type BudgetActual, type BudgetForecast, type BudgetModel, type CbsItem } from './api'
 import { addMonths, THIS_MONTH } from './months'
 
 /** Цифры статьи в раскладке (с вложенными). */
@@ -145,7 +145,7 @@ export function chartRange(data: LookaheadData): string[] {
  * «Сходится с бюджетом»: расхождение меньше 10 единиц валюты не считается ошибкой — это копейки округления
  * (в самом файле V7 у статьи 8.6 CHECK = −0,41 $) и пересчёта валюты.
  */
-export const isBalanced = (un: number) => Math.abs(un) < 10
+export const isBalanced = (un: number) => Math.abs(un) < MONEY_TOLERANCE
 
 /** Кусок круговой диаграммы */
 export interface Slice {

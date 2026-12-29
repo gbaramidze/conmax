@@ -96,7 +96,7 @@ export function detectLayout(rows: Cell[][]): Layout | null {
     const r = rows[h] ?? []
     const texts = r.map((c) => cellText(c).toLowerCase())
     const codeCol = texts.findIndex((t) => /^(n|№|no\.?|nr|код|code|#)$/.test(t))
-    const budgetCol = texts.findIndex((t) => /grand budget|^budget$|^бюджет|total budget/.test(t))
+    const budgetCol = texts.findIndex((t) => /grand budget|^budget$|^бюджет|total budget|^numbers from .*budget/.test(t))
     if (codeCol < 0 || budgetCol < 0) continue
     // месяцы правее бюджета
     const seen = new Map<string, number[]>()
@@ -132,14 +132,121 @@ export function detectLayout(rows: Cell[][]): Layout | null {
     // второе название: колонка сразу за названием, где много грузинского текста
     const sample = rows.slice(h + 1, h + 120)
     const georgian = (col: number) => sample.filter((x) => GEORGIAN.test(cellText(x?.[col]))).length
-    const altCol = georgian(codeCol + 2) >= 5 ? codeCol + 2 : null
+    // название — по заголовку («Description (Eng)»: между кодом и названием бывает колонка группы), иначе сразу за кодом
+    const named = texts.findIndex((t, i) => i > codeCol && i < budgetCol && /^(description|наименование|название)/.test(t) && !/geo|груз/.test(t))
+    const nameCol = named >= 0 ? named : codeCol + 1
+    const altCol = georgian(nameCol + 1) >= 5 ? nameCol + 1 : null
     const score = seen.size + 10
     if (score > bestScore) {
       bestScore = score
-      best = { header: h, codeCol, nameCol: codeCol + 1, altCol, budgetCol, preCol, preMonth, months }
+      best = { header: h, codeCol, nameCol, altCol, budgetCol, preCol, preMonth, months }
     }
   }
   return best
+}
+
+/** Прежняя статья, которой соответствует строка нового файла: код и название из старого бюджета */
+export interface OldRef {
+  code: string
+  name: string
+}
+
+const normName = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+const isCode = (s: string) => /^\d+(\.\d+)*$/.test(s)
+
+/**
+ * Таблица «новый код → старая статья» из файла: лист, где рядом с колонкой «Code» есть колонка прежних кодов и колонка
+ * прежних названий («Codes from KOKA'S BUDGET»). Старая статья, на которую указывают две новые, не переносится ни в одну.
+ */
+export function detectCodeMap(sheets: { rows: Cell[][] }[]): Map<string, OldRef> {
+  let best = new Map<string, OldRef>()
+  for (const { rows } of sheets) {
+    for (let h = 0; h < Math.min(rows.length, 40); h++) {
+      const texts = (rows[h] ?? []).map((c) => cellText(c).toLowerCase())
+      const codeCol = texts.findIndex((t) => /^(n|№|no\.?|nr|код|code|#)$/.test(t))
+      if (codeCol < 0) continue
+      const marked = texts.flatMap((t, i) => (i > codeCol && /codes? from|(old|previous|former) codes?|კოდები|(стар|прежн)\S* код/.test(t) ? [i] : []))
+      if (marked.length === 0) continue
+      const body = rows.slice(h + 1)
+      const share = (col: number) => {
+        const v = body.map((r) => cellText(r?.[col])).filter(Boolean)
+        return v.length ? v.filter(isCode).length / v.length : 0
+      }
+      const oldCode = marked.find((c) => share(c) > 0.8)
+      if (oldCode === undefined) continue
+      const oldName = marked.find((c) => c !== oldCode && share(c) < 0.2) ?? oldCode + 1
+      const map = new Map<string, OldRef>()
+      const count = new Map<string, number>()
+      const keyOf = (o: OldRef) => `${o.code}|${normName(o.name)}`
+      for (const r of body) {
+        const code = cellText(r?.[codeCol])
+        const old = { code: cellText(r?.[oldCode]), name: cellText(r?.[oldName]) }
+        if (!isCode(code) || !isCode(old.code) || !old.name) continue
+        map.set(code, old)
+        count.set(keyOf(old), (count.get(keyOf(old)) ?? 0) + 1)
+      }
+      for (const [code, old] of map) if (count.get(keyOf(old))! > 1) map.delete(code)
+      if (map.size > best.size) best = map
+    }
+  }
+  return best
+}
+
+/** Число номеров и общая площадь из листа параметров («Total keys», «Gross floor area (GFA), m²»): первое число справа. */
+export function detectSize(sheets: { rows: Cell[][] }[]): { keys: number | null; area: number | null } {
+  const find = (label: RegExp) => {
+    for (const { rows } of sheets)
+      for (const r of rows) {
+        const i = (r ?? []).findIndex((c) => typeof c === 'string' && label.test(c.trim()))
+        const n = i < 0 ? undefined : r.slice(i + 1).find((c) => typeof c === 'number' && c > 0)
+        if (typeof n === 'number') return n
+      }
+    return null
+  }
+  const keys = find(/^total keys$/i)
+  const area = find(/^gross floor area/i)
+  return { keys: keys !== null && Number.isInteger(keys) ? keys : null, area: area === null ? null : round2(area) }
+}
+
+export interface ProjectItem {
+  id: string
+  code: string
+  name: string
+  source_code?: string | null
+}
+
+export interface Renumbering {
+  /** Статьи проекта, которые получат новый код */
+  recode: { from: string; to: string; name: string }[]
+  /** Статьи проекта, которых в новом файле нет */
+  missing: ProjectItem[]
+}
+
+/** Сопоставляет статьи файла со статьями проекта: по таблице старых кодов (код и название), остальные — по коду. */
+export function planRenumbering(p: Parsed, map: Map<string, OldRef>, items: ProjectItem[]): Renumbering {
+  // 2.10, записанное числом, в таблице выглядит как 2.1 — поэтому совпасть должно и название
+  const same = (a: string, b: string | null | undefined) => !!b && (a === b || (a.split('.').length === 2 && b.split('.').length === 2 && Number(a) === Number(b)))
+  const taken = new Set<string>()
+  const pairs: { item: ProjectItem; to: ParsedItem }[] = []
+  for (const it of p.items) {
+    const old = map.get(it.code)
+    if (!old) continue
+    const found = items.filter((x) => !taken.has(x.id) && normName(x.name) === normName(old.name) && (same(old.code, x.code) || same(old.code, x.source_code)))
+    if (found.length !== 1) continue
+    taken.add(found[0].id)
+    pairs.push({ item: found[0], to: it })
+  }
+  const recode = pairs.filter((x) => x.item.code.toLowerCase() !== x.to.code.toLowerCase()).map((x) => ({ from: x.item.code, to: x.to.code, name: x.to.name }))
+  const byCode = new Map(p.items.map((it) => [it.code.toLowerCase(), it]))
+  const target = new Set(pairs.map((x) => x.to.code.toLowerCase()))
+  const missing = items.filter((x) => {
+    if (taken.has(x.id)) return false
+    const it = byCode.get(x.code.toLowerCase())
+    if (!it) return true
+    // при смене нумерации тот же код может означать другую статью (13 «Contingency» → 13 «Preliminaries»)
+    return target.has(x.code.toLowerCase()) || (recode.length > 0 && normName(x.name) !== normName(it.name))
+  })
+  return { recode, missing }
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100

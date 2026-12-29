@@ -278,6 +278,73 @@ export function MonthChart({ data }: { data: LookaheadData }) {
 }
 
 // ---------------------------------------------------------------------------
+// 3а. По кварталам
+// ---------------------------------------------------------------------------
+/** Год × квартал: сумма и полоса (тёмная часть — факт закрытых месяцев, светлая — план). */
+export function QuarterTable({ data }: { data: LookaheadData }) {
+  const years = useMemo(() => {
+    const out = new Map<string, { fact: number; plan: number }[]>()
+    for (const m of chartRange(data)) {
+      const y = m.slice(0, 4)
+      const qs = out.get(y) ?? Array.from({ length: 4 }, () => ({ fact: 0, plan: 0 }))
+      const q = qs[Math.floor((Number(m.slice(5, 7)) - 1) / 3)]
+      q[data.isClosed(m) ? 'fact' : 'plan'] += data.grand.months.get(m) ?? 0
+      out.set(y, qs)
+    }
+    return [...out.entries()]
+  }, [data])
+  if (years.length === 0) return null
+  const first = chartRange(data)[0]
+  const before = [...data.grand.months].filter(([m]) => m < first).reduce((s, [, v]) => s + v, 0)
+  const max = Math.max(...years.flatMap(([, qs]) => qs.map((q) => q.fact + q.plan)), 1)
+  return (
+    <section aria-labelledby="la-quarters" className="rounded-xl border bg-card p-5">
+      <h2 id="la-quarters" className="text-base font-semibold">
+        {tr('Расходы по кварталам')}
+      </h2>
+      <p className="text-xs text-muted-foreground">{tr('Тёмная часть полосы — уже выполнено, светлая — план.')}</p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[36rem] text-sm">
+          <thead>
+            <tr className="border-b text-left text-xs text-muted-foreground">
+              <th className="py-2 pr-3 font-normal">{tr('Год')}</th>
+              {[1, 2, 3, 4].map((n) => (
+                <th key={n} className="px-3 py-2 font-normal">
+                  {tr('{{n}} квартал', { n })}
+                </th>
+              ))}
+              <th className="py-2 pl-3 text-right font-normal">{tr('За год')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {years.map(([y, qs]) => (
+              <tr key={y} className="border-b last:border-0">
+                <th scope="row" className="py-3 pr-3 text-left font-semibold">
+                  {y}
+                </th>
+                {qs.map((q, i) => (
+                  <td key={i} className="px-3 py-3">
+                    <Money className="font-medium" value={q.fact + q.plan} />
+                    <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <div className="bg-blue-600" style={{ width: `${(Math.max(q.fact, 0) / max) * 100}%` }} />
+                      <div className="bg-blue-300 dark:bg-blue-800" style={{ width: `${(Math.max(q.plan, 0) / max) * 100}%` }} />
+                    </div>
+                  </td>
+                ))}
+                <td className="py-3 pl-3 text-right">
+                  <Money className="font-semibold" value={qs.reduce((s, q) => s + q.fact + q.plan, 0)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {before > 0.5 && <Phrase as="p" className="mt-2 text-xs text-muted-foreground" build={(m) => tr('До {{month}} уже выполнено {{sum}} — в таблицу не входит.', { month: monthLong(first), sum: m(before) })} />}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // 4. Разделы бюджета
 // ---------------------------------------------------------------------------
 export function SectionList({

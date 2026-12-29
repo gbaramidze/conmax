@@ -926,13 +926,13 @@ isOneToOne: false
                   ]
                 },"budget_settings": {
                   Row: {
-                    "closed_through": string | null,"project_id": string,"tenant_id": string,"updated_at": string,"updated_by": string | null
+                    "closed_through": string | null,"gross_area": number | null,"keys_count": number | null,"project_id": string,"tenant_id": string,"updated_at": string,"updated_by": string | null
                   }
                   Insert: {
-                    "closed_through"?: string | null,"project_id": string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "closed_through"?: string | null,"gross_area"?: number | null,"keys_count"?: number | null,"project_id": string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "closed_through"?: string | null,"project_id"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "closed_through"?: string | null,"gross_area"?: number | null,"keys_count"?: number | null,"project_id"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -7822,6 +7822,8 @@ isOneToOne: false
 "set_budget_etc":
 { Args: { "p_amount": number,"p_item": string,"p_note"?: string }; Returns: undefined
                            },
+"set_budget_size":
+{ Args: { "p_area"?: number,"p_keys"?: number,"p_project": string }; Returns: undefined },
 "set_budget_forecast":
 { Args: { "p_amount": number,"p_item": string,"p_month": string }; Returns: undefined
                            },

@@ -9,36 +9,43 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { budgetErrorText, createDraft, fmtMoney, importLookahead, type BudgetVersion } from './api'
+import { budgetErrorText, createDraft, fmtMoney, importLookahead, setBudgetSize, type BudgetModel, type BudgetSettings, type BudgetVersion, type CbsItem } from './api'
 import { readSheets, type Sheet } from './read-sheets'
 import { addMonths, monthLong, THIS_MONTH } from './months'
-import { buildPayload, detectLayout, parseLookahead, type Layout } from './lookahead-parse'
+import { buildPayload, detectCodeMap, detectLayout, detectSize, parseLookahead, planRenumbering, type Layout, type OldRef } from './lookahead-parse'
 
 const NONE = '__none__'
 
 /** Загрузка файла раскладки: статьи с кодами, бюджет, факт прошедших месяцев и прогноз — в черновик версии. */
 export function LookaheadImportDialog({
   projectId,
+  items,
+  model,
   draft,
-  closedThrough,
+  settings,
   onClose,
   onDone,
 }: {
   projectId: string
+  items: CbsItem[]
+  model: BudgetModel
   draft: BudgetVersion | null
-  closedThrough: string | null
+  settings: BudgetSettings
   onClose: () => void
   onDone: () => Promise<unknown> | void
 }) {
+  const closedThrough = settings.closed_through
   const { base, rate } = useDisplayCurrency()
   const otherCode = otherCurrency(base)
-  const [file, setFile] = useState<{ name: string; sheets: { sheet: Sheet; layout: Layout }[] } | null>(null)
+  const [file, setFile] = useState<{ name: string; sheets: { sheet: Sheet; layout: Layout }[]; codeMap: Map<string, OldRef>; size: { keys: number | null; area: number | null } } | null>(null)
   const [sheetIdx, setSheetIdx] = useState(0)
   const [closed, setClosed] = useState<string>(NONE)
   // валюта сумм в файле; если не основная — пересчёт по курсу проекта (лари за 1 доллар)
   const [fileCurrency, setFileCurrency] = useState(base)
   const factor = fileCurrency === base || !rate ? 1 : base === 'GEL' ? rate : 1 / rate
   const [versionName, setVersionName] = useState('')
+  // null — человек не трогал флажок: при новой нумерации лишние статьи убираем, при обычной загрузке оставляем
+  const [removeChoice, setRemoveChoice] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -48,19 +55,36 @@ export function LookaheadImportDialog({
   const closeOptions = useMemo(() => (current ? current.layout.months.map((m) => m.month).filter((m) => m <= lastClosable) : []), [current, lastClosable])
   const result = useMemo(() => (parsed ? buildPayload(parsed, closed === NONE ? null : closed, factor) : null), [parsed, closed, factor])
 
+  const plan = useMemo(() => (parsed && file ? planRenumbering(parsed, file.codeMap, items) : null), [parsed, file, items])
+  const removeMissing = removeChoice ?? (plan !== null && plan.recode.length > 0)
+  const missingList = useMemo(() => {
+    const bac = new Map(model.rows.map((r) => [r.id, r.bac]))
+    const groups = new Set(items.map((i) => i.parent_id))
+    return (plan?.missing ?? []).filter((x) => !groups.has(x.id)).map((x) => ({ ...x, amount: bac.get(x.id) ?? 0 })).sort((a, b) => b.amount - a.amount)
+  }, [plan, model, items])
+
+  // номера и площадь из файла — только если в проекте их ещё не указали
+  const size = {
+    keys: settings.keys_count ?? file?.size.keys ?? null,
+    area: settings.gross_area ?? file?.size.area ?? null,
+  }
+  const newSize = size.keys !== settings.keys_count || size.area !== settings.gross_area
+
   async function pick(f: File) {
     setError(null)
     try {
-      const sheets = (await readSheets(f)).flatMap((sheet) => {
+      const all = await readSheets(f)
+      const sheets = all.flatMap((sheet) => {
         const layout = detectLayout(sheet.rows)
         return layout ? [{ sheet, layout }] : []
       })
       if (sheets.length === 0) {
         setFile(null)
-        setError(tr('В файле не нашлось листа с раскладкой. Нужна строка заголовков с колонками «N» (код), «Grand Budget» (бюджет) и месяцами.'))
+        setError(tr('В файле не нашлось листа с раскладкой. Нужна строка заголовков с колонками «N» (код), «Grand Budget» или «Budget» (бюджет) и месяцами.'))
         return
       }
-      setFile({ name: f.name, sheets })
+      setFile({ name: f.name, sheets, codeMap: detectCodeMap(all), size: detectSize(all) })
+      setRemoveChoice(null)
       setSheetIdx(0)
       const p = parseLookahead(sheets[0].sheet.rows, sheets[0].layout)
       const auto = p.lastFactMonth && p.lastFactMonth <= lastClosable ? p.lastFactMonth : closedThrough ? closedThrough.slice(0, 7) : null
@@ -68,22 +92,33 @@ export function LookaheadImportDialog({
       // в шапке листа упомянута другая валюта (например, «USD») — скорее всего, суммы в ней
       const head = sheets[0].sheet.rows.slice(0, sheets[0].layout.header + 1).flat().map((c) => String(c ?? '')).join(' ')
       setFileCurrency(rate && new RegExp(`\\b${otherCode}\\b|${otherCode === 'USD' ? '\\$' : '₾'}`).test(head) ? otherCode : base)
-      setVersionName(f.name.match(/\((V\d+)\)/i)?.[1]?.toUpperCase() ?? tr('Из Excel'))
+      setVersionName(f.name.match(/\((V\d+)\)/i)?.[1]?.toUpperCase() ?? (f.name.replace(/\.xlsx$/i, '').replace(/_+/g, ' ').trim().slice(0, 120) || tr('Из Excel')))
     } catch {
       setError(tr('Не удалось прочитать файл. Подойдёт .xlsx.'))
     }
   }
 
   async function submit() {
-    if (!result) return
+    if (!result || !plan) return
     setBusy(true)
     try {
+      const oldCode = new Map(plan.recode.map((x) => [x.to, x.from]))
+      const known = new Map(items.map((x) => [x.code, x.source_code]))
       const versionId = draft?.id ?? (await createDraft(projectId, versionName.trim() || undefined))
-      const r = await importLookahead(versionId, result.payload)
+      const r = await importLookahead(versionId, {
+        ...result.payload,
+        items: result.payload.items.map((x) => ({ ...x, source_code: oldCode.get(x.code) ?? x.source_code ?? known.get(x.code) ?? null })),
+        recode: plan.recode.map(({ from, to }) => ({ from, to })),
+        missing: plan.missing.map((x) => x.code),
+        remove_missing: removeMissing,
+      })
+      if (newSize) await setBudgetSize(projectId, size.keys, size.area)
       toast.success(
         tr('Загружено статей: {{items}}, записей факта: {{actuals}}, месяцев прогноза: {{forecast}}. Утвердите черновик на вкладке «Бюджет».', { items: r.rows, actuals: r.actuals, forecast: r.forecast }),
         { duration: 10000 },
       )
+      if (removeMissing && r.kept.length > 0)
+        toast.info(tr('Остались без суммы, потому что на них ссылаются заявки, договоры или факт: {{codes}}', { codes: r.kept.join(', ') }), { duration: 15000 })
       await onDone()
       onClose()
     } catch (e) {
@@ -199,6 +234,42 @@ export function LookaheadImportDialog({
                     ))}
                   </ul>
                   <p className="mt-1 text-xs text-muted-foreground">{tr('Загрузится как есть — исправить можно потом в раскладке, колонка «Не распределено».')}</p>
+                </div>
+              )}
+
+              {plan && plan.recode.length > 0 && (
+                <details className="rounded-md border p-3 text-sm">
+                  <summary className="cursor-pointer font-medium">{tr('Новая нумерация: статей получат новый код — {{count}}', { count: plan.recode.length })}</summary>
+                  <p className="mt-1 text-xs text-muted-foreground">{tr('Статьи останутся теми же: заявки, договоры и факт перейдут вместе с ними. Старый код сохранится, по нему можно искать.')}</p>
+                  <ul className="mt-2 grid gap-x-4 gap-y-0.5 text-xs sm:grid-cols-2">
+                    {plan.recode.map((x) => (
+                      <li key={x.to} className="truncate" title={x.name}>
+                        <span className="ident text-muted-foreground line-through">{x.from}</span> → <span className="ident font-medium">{x.to}</span> {x.name}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+
+              {plan && plan.missing.length > 0 && (
+                <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                  <p className="font-medium">{tr('Есть в проекте, но нет в новом файле: {{count}}', { count: plan.missing.length })}</p>
+                  <ul className="mt-1 flex flex-col gap-0.5 text-muted-foreground">
+                    {missingList.map((x) => (
+                      <li key={x.id}>
+                        <span className="ident text-foreground">{x.code}</span> {x.name}
+                        {x.amount > 0.5 && <span className="font-medium text-foreground"> — {fmtMoney(x.amount)}</span>}
+                      </li>
+                    ))}
+                    {plan.missing.length > missingList.length && <li>{tr('Заголовки групп: {{count}}', { count: plan.missing.length - missingList.length })}</li>}
+                  </ul>
+                  <label className="mt-2 flex cursor-pointer items-start gap-2">
+                    <input type="checkbox" className="mt-1" checked={removeMissing} onChange={(e) => setRemoveChoice(e.target.checked)} />
+                    <span>
+                      {tr('Убрать их из бюджета')}
+                      <span className="block text-xs text-muted-foreground">{tr('Иначе их суммы прибавятся к новому бюджету. Статьи, на которые ссылаются заявки, договоры или факт, останутся, но без суммы.')}</span>
+                    </span>
+                  </label>
                 </div>
               )}
 

@@ -22,7 +22,7 @@ export function Donut({ title, hint, slices, total, totalLabel }: { title: strin
       {sum <= 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">{tr('Данных пока нет.')}</p>
       ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-5">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-5">
           <svg viewBox="0 0 100 100" className="size-40 shrink-0 -rotate-90" role="img" aria-label={`${title}: ${slices.map((s) => `${s.label} ${pct(s.value, sum)}%`).join(', ')}`}>
             <circle cx="50" cy="50" r={R} fill="none" className="stroke-muted" strokeWidth="14" />
             {slices.map((s, i) => (
@@ -52,11 +52,11 @@ export function Donut({ title, hint, slices, total, totalLabel }: { title: strin
               </text>
             </g>
           </svg>
-          <ul className="flex min-w-0 flex-1 basis-56 flex-col gap-1 text-sm">
+          <ul className="flex min-w-0 flex-1 basis-80 flex-col gap-1 text-sm">
             {slices.map((s, i) => (
               <li key={s.label} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} className={`flex items-center gap-2 rounded px-1 ${active === i ? 'bg-muted' : ''}`}>
                 <span className="size-3 shrink-0 rounded-sm" style={{ background: s.color }} aria-hidden />
-                <span className="min-w-0 flex-1 truncate" title={s.label}>
+                <span className="min-w-0 flex-1 leading-tight" title={s.label}>
                   {s.label}
                 </span>
                 <Money className="text-muted-foreground" value={s.value} />

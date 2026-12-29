@@ -138,7 +138,7 @@ export function MonthTable({
                         <span className="inline-block size-6 shrink-0" />
                       )}
                       <span className="min-w-0 max-w-72">
-                        <span className="ident mr-1.5 text-muted-foreground" title={byId.get(r.id)?.source_code ? tr('В файле: {{code}}', { code: byId.get(r.id)!.source_code! }) : undefined}>
+                        <span className="ident mr-1.5 text-muted-foreground" title={byId.get(r.id)?.source_code ? tr('Прежний код: {{code}}', { code: byId.get(r.id)!.source_code! }) : undefined}>
                           {r.code}
                         </span>
                         <span className={r.depth === 0 ? 'font-medium' : ''}>{l.main}</span>
