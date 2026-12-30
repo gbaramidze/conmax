@@ -12,6 +12,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { AssistantButton } from '@/features/assistant/chat/button'
 import { NotificationsPopover } from '@/features/notifications/bell'
 import { openSearch } from '@/features/search/command-palette'
 
@@ -69,6 +70,7 @@ export function DesktopHeader() {
           </DropdownMenu>
         )}
 
+        <AssistantButton variant="header" />
         <NotificationsPopover variant="header" />
         <UserMenu variant="header" />
       </div>

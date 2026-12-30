@@ -5,6 +5,7 @@ import {
   Archive,
   ArrowLeft,
   Bell,
+  Bot,
   CalendarCheck,
   CalendarPlus,
   CalendarX,
@@ -131,6 +132,12 @@ import { MailBody } from '@/features/mail/mail-body'
 import { PersonCard, useKnownPerson } from '@/features/mail/person-card'
 import { Composer, SignatureDialog, type ComposeRequest } from '@/features/mail/composer'
 import { parseMailto, takeLetter } from '@/features/mail/mailto'
+import { useAssistantAvailable } from '@/features/assistant/chat/button'
+import { useAssistantOpen } from '@/features/assistant/chat/store'
+import { useModel } from '@/features/assistant/chat/terms'
+import { FileBlock, readableFile } from '@/features/assistant/attachment'
+import { LetterTools } from '@/features/assistant/letter'
+import { LetterSubject, LetterText } from '@/features/assistant/translation'
 
 export const Route = createFileRoute('/_app/mail')({
   validateSearch: z.object({
@@ -284,18 +291,21 @@ function Mailbox({ account }: { account: MailAccount }) {
   const [foldersCollapsed, setFoldersCollapsed] = useState(() => readFlag(FOLDERS_KEY))
   // «Во весь экран»: письмо без списка (на десктопе)
   const [wide, setWide] = useState(false)
+  // Рядом открыт помощник: на экранах уже 1760 px письму нужно место, поэтому папки — полосой, а список уступает письму
+  const assistant = useAssistantAvailable()
+  const beside = useAssistantOpen() && assistant
   // Окно письма (новое, ответ, ответ всем, пересылка) — на месте письма справа
   const [compose, setCompose] = useState<ComposeRequest | null>(null)
   const [signatureOpen, setSignatureOpen] = useState(false)
   const canSend = accountCanSend(account)
-  const openCompose = (mode: ComposeMode, source?: MailMessage, to?: MailAddress, files?: File[], prefill?: ComposeRequest['prefill']) => {
+  const openCompose = (mode: ComposeMode, source?: MailMessage, to?: MailAddress, files?: File[], prefill?: ComposeRequest['prefill'], draft?: string) => {
     if (!canSend) {
       toast.error(mailErrorText(new MailError('send_not_granted')), {
         action: { label: tr('Переподключить'), onClick: () => void mailReconnect().catch((e) => toast.error(mailErrorText(e))) },
       })
       return
     }
-    setCompose({ mode, source, to, files, prefill, n: Date.now() })
+    setCompose({ mode, source, to, files, prefill, draft, n: Date.now() })
   }
 
   // /mail?to=адрес — сразу открыть новое письмо этому адресату (из карточки человека)
@@ -397,12 +407,12 @@ function Mailbox({ account }: { account: MailAccount }) {
   }
 
   return (
-    <div className="flex flex-col lg:h-[calc(100svh-3.5rem)] lg:flex-row lg:overflow-hidden">
+    <div className={cn('flex flex-col lg:h-[calc(100svh-3.5rem)] lg:flex-row lg:overflow-hidden', beside && 'lg:max-[90rem]:pr-96')}>
       <h1 className="sr-only">{tr('Почта')}</h1>
 
       {/* Папки: полная панель от 1280 px (если не свёрнута), иначе — узкая полоса значков */}
       <FolderPane
-        className={cn('hidden', !foldersCollapsed && 'xl:flex')}
+        className={cn('hidden', !foldersCollapsed && (beside ? 'min-[110rem]:flex' : 'xl:flex'))}
         email={email}
         name={name}
         folders={folders.data}
@@ -415,7 +425,7 @@ function Mailbox({ account }: { account: MailAccount }) {
         onSignature={() => setSignatureOpen(true)}
       />
       <FolderRail
-        className={cn('hidden lg:flex', !foldersCollapsed && 'xl:hidden')}
+        className={cn('hidden lg:flex', !foldersCollapsed && (beside ? 'min-[110rem]:hidden' : 'xl:hidden'))}
         folders={folders.data}
         active={folder}
         onOpen={openFolder}
@@ -431,6 +441,7 @@ function Mailbox({ account }: { account: MailAccount }) {
           // письмо не выбрано — список во всю ширину; выбрано — узкая колонка слева от письма
           m || compose ? 'hidden lg:flex lg:w-[23rem] lg:shrink-0 lg:border-r xl:w-[26rem]' : 'flex lg:min-w-0 lg:flex-1',
           m && wide && !compose && 'lg:hidden',
+          (m || compose) && beside && 'lg:max-[110rem]:hidden',
         )}
       >
         <ListHeader
@@ -477,7 +488,7 @@ function Mailbox({ account }: { account: MailAccount }) {
             focus={focus}
             inTrash={folder === 'deleteditems' || current?.well_known === 'deleteditems'}
             neighbour={neighbour}
-            onCompose={(mode, source, files) => openCompose(mode, source, undefined, files)}
+            onCompose={(mode, source, files, draft) => openCompose(mode, source, undefined, files, undefined, draft)}
             onDeleted={(next) => {
               setJump(null)
               go({ m: next, q, f: filter })
@@ -1614,8 +1625,8 @@ function Reader({
   /** Следующее письмо списка (откроется после удаления) */
   neighbour: (id: string) => string | undefined
   onDeleted: (next: string | undefined) => void
-  /** Ответить, ответить всем, переслать */
-  onCompose: (mode: ComposeMode, source: MailMessage, files?: File[]) => void
+  /** Ответить, ответить всем, переслать; draft — черновик помощника */
+  onCompose: (mode: ComposeMode, source: MailMessage, files?: File[], draft?: string) => void
 }) {
   const queryClient = useQueryClient()
   // Строка из списка: тема, отправитель и дата видны сразу, пока грузится текст; её же переписка — подсказка функции
@@ -1629,6 +1640,12 @@ function Reader({
     if (msg?.meeting) void queryClient.invalidateQueries({ queryKey: ['personal'] })
   }, [msg?.meeting, meetingItem, queryClient])
 
+  const assistant = useAssistantAvailable()
+  const beside = useAssistantOpen() && assistant
+  // Письмо для помощника: переписка нужна, чтобы взять из письма только его собственный текст, без цитат
+  const letterOf = (letterId: string) => ({ id: letterId, conversation_id: known?.conversation_id ?? null })
+  // черновик открывается ответом на это же письмо; о другом письме переписки совет есть, а отвечать — из него
+  const onReply = msg?.can_send && (!focus || focus.id === msg.id) ? (draft: string) => onCompose('reply', msg, undefined, draft) : undefined
   const [acting, setActing] = useState<'read' | 'delete' | null>(null)
   // Второе нажатие «Удалить навсегда» в течение 3 секунд подтверждает удаление из «Удалённых»
   const [armed, setArmed] = useState(false)
@@ -1726,71 +1743,73 @@ function Reader({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Панель действий */}
-      <div className="flex min-h-12 items-center gap-1 border-b px-2 py-1.5 sm:px-3">
-        {/* на узком телефоне — только стрелка, чтобы все кнопки письма помещались в ширину */}
-        <Button size="sm" variant="ghost" onClick={onClose} className="max-sm:px-2 lg:hidden" title={tr('К списку')}>
-          <ArrowLeft />
-          <span className="max-sm:sr-only">{tr('К списку')}</span>
-        </Button>
-        {msg && (
-          <>
-            <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={() => onCompose('reply', msg)} title={tr('Ответить')}>
-              <Reply />
-              <span className="max-sm:sr-only">{tr('Ответить')}</span>
-            </Button>
-            <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={() => onCompose('replyAll', msg)} title={tr('Ответить всем')}>
-              <ReplyAll />
-              <span className="max-md:sr-only">{tr('Ответить всем')}</span>
-            </Button>
-            <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={() => onCompose('forward', msg)} title={tr('Переслать')}>
-              <Forward />
-              <span className="max-md:sr-only">{tr('Переслать')}</span>
-            </Button>
-          </>
-        )}
-        {msg?.web_link && (
-          <>
-            <Button asChild size="sm" variant="ghost" className="max-xl:px-2">
-              <a href={msg.web_link} target="_blank" rel="noopener noreferrer" title={tr('Открыть в Outlook')} aria-label={tr('Открыть в Outlook')}>
-                <ExternalLink />
-                <span className="max-xl:sr-only">{tr('Открыть в Outlook')}</span>
-              </a>
-            </Button>
-          </>
-        )}
-        <div className="ml-auto flex items-center">
+      <div className="@container shrink-0 border-b">
+        <div className="flex min-h-12 items-center gap-1 px-2 py-1.5 sm:px-3">
+          {/* на узком телефоне — только стрелка, чтобы все кнопки письма помещались в ширину */}
+          <Button size="sm" variant="ghost" onClick={onClose} className={cn('max-sm:px-2', beside ? 'min-[110rem]:hidden' : 'lg:hidden')} title={tr('К списку')}>
+            <ArrowLeft />
+            <span className="max-sm:sr-only">{tr('К списку')}</span>
+          </Button>
           {msg && (
             <>
-              <IconButton
-                label={msg.is_read ? tr('Отметить как непрочитанное') : tr('Отметить как прочитанное')}
-                onClick={() => void setRead(!msg.is_read)}
-                className={cn(acting === 'read' && 'pointer-events-none opacity-60')}
-              >
-                {msg.is_read ? <Mail /> : <MailOpen />}
-              </IconButton>
-              <button
-                type="button"
-                onClick={() => void remove()}
-                disabled={acting === 'delete'}
-                title={inTrash ? tr('Удалить навсегда (Delete)') : tr('Удалить (Delete)')}
-                aria-label={inTrash ? tr('Удалить навсегда') : tr('Удалить')}
-                className={cn(
-                  'flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 [&_svg]:size-4',
-                  armed ? 'bg-destructive text-white' : 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
-                )}
-              >
-                <Trash2 />
-                <span className={cn(!armed && 'max-sm:sr-only')}>{armed ? tr('Точно удалить?') : inTrash ? tr('Удалить навсегда') : tr('Удалить')}</span>
-              </button>
-              <span aria-hidden className="mx-1 hidden h-5 w-px bg-border lg:block" />
+              <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={() => onCompose('reply', msg)} title={tr('Ответить')}>
+                <Reply />
+                <span className="max-sm:sr-only">{tr('Ответить')}</span>
+              </Button>
+              <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={() => onCompose('replyAll', msg)} title={tr('Ответить всем')}>
+                <ReplyAll />
+                <span className="@max-3xl:sr-only">{tr('Ответить всем')}</span>
+              </Button>
+              <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={() => onCompose('forward', msg)} title={tr('Переслать')}>
+                <Forward />
+                <span className="@max-3xl:sr-only">{tr('Переслать')}</span>
+              </Button>
             </>
           )}
-          <IconButton label={wide ? tr('Показать список') : tr('Во весь экран')} onClick={onWide} className="hidden lg:flex">
-            {wide ? <Minimize2 /> : <Maximize2 />}
-          </IconButton>
-          <IconButton label={tr('Закрыть письмо')} onClick={onClose} className="hidden lg:flex">
-            <X />
-          </IconButton>
+          {msg?.web_link && (
+            <>
+              <Button asChild size="sm" variant="ghost" className="max-xl:px-2">
+                <a href={msg.web_link} target="_blank" rel="noopener noreferrer" title={tr('Открыть в Outlook')} aria-label={tr('Открыть в Outlook')}>
+                  <ExternalLink />
+                  <span className="max-xl:sr-only">{tr('Открыть в Outlook')}</span>
+                </a>
+              </Button>
+            </>
+          )}
+          <div className="ml-auto flex items-center">
+            {msg && (
+              <>
+                <IconButton
+                  label={msg.is_read ? tr('Отметить как непрочитанное') : tr('Отметить как прочитанное')}
+                  onClick={() => void setRead(!msg.is_read)}
+                  className={cn(acting === 'read' && 'pointer-events-none opacity-60')}
+                >
+                  {msg.is_read ? <Mail /> : <MailOpen />}
+                </IconButton>
+                <button
+                  type="button"
+                  onClick={() => void remove()}
+                  disabled={acting === 'delete'}
+                  title={inTrash ? tr('Удалить навсегда (Delete)') : tr('Удалить (Delete)')}
+                  aria-label={inTrash ? tr('Удалить навсегда') : tr('Удалить')}
+                  className={cn(
+                    'flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 [&_svg]:size-4',
+                    armed ? 'bg-destructive text-white' : 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+                  )}
+                >
+                  <Trash2 />
+                  <span className={cn(!armed && '@max-3xl:sr-only')}>{armed ? tr('Точно удалить?') : inTrash ? tr('Удалить навсегда') : tr('Удалить')}</span>
+                </button>
+                <span aria-hidden className="mx-1 hidden h-5 w-px bg-border lg:block" />
+              </>
+            )}
+            <IconButton label={wide ? tr('Показать список') : tr('Во весь экран')} onClick={onWide} className={cn('hidden', beside ? 'min-[110rem]:flex' : 'lg:flex')}>
+              {wide ? <Minimize2 /> : <Maximize2 />}
+            </IconButton>
+            <IconButton label={tr('Закрыть письмо')} onClick={onClose} className="hidden lg:flex">
+              <X />
+            </IconButton>
+          </div>
         </div>
       </div>
 
@@ -1849,21 +1868,27 @@ function Reader({
           <div className={cn('mx-auto flex w-full flex-col gap-4 px-4 py-5 sm:px-6', wide ? 'max-w-5xl' : 'max-w-4xl')}>
             <h2 className="break-words text-xl font-semibold leading-snug">
               {msg.important && <AlertCircle className="mr-1.5 inline size-5 -translate-y-0.5 text-destructive" aria-label={tr('Важное')} />}
-              {msg.subject || tr('(без темы)')}
+              <LetterSubject letter={letterOf(msg.thread.length > 1 && focus ? focus.id : msg.id)}>{msg.subject || tr('(без темы)')}</LetterSubject>
             </h2>
 
             {msg.meeting && <MeetingCard meeting={msg.meeting} />}
 
             {msg.thread.length > 1 ? (
-              <ThreadView msg={msg} folderName={folderName} focus={focus} onCompose={onCompose} />
+              <>
+                <LetterTools key={msg.id} letter={letterOf(msg.id)} one={letterOf(focus?.id ?? msg.id)} thread={msg.thread.length} onReply={onReply} />
+                <ThreadView msg={msg} letterOf={letterOf} folderName={folderName} focus={focus} onCompose={onCompose} />
+              </>
             ) : (
               <>
                 <SenderHeader item={msg} />
+                <LetterTools key={msg.id} letter={letterOf(msg.id)} thread={1} text={plainPreview(msg.body)} onReply={onReply} />
                 {msg.attachments.length > 0 && (
                   <AttachmentGrid messageId={msg.id} attachments={msg.attachments} subject={msg.subject} onComposeWith={msg.can_send ? (mode, file) => onCompose(mode, msg, [file]) : undefined} />
                 )}
-                <div className="border-t pt-4">
-                  <MailBody messageId={msg.id} html={msg.body_type === 'html' ? msg.body : null} text={msg.body} />
+                <div className="flex flex-col gap-3 border-t pt-4">
+                  <LetterText letter={letterOf(msg.id)} text={plainPreview(msg.body)} rich={isRich(msg.body)}>
+                    <MailBody messageId={msg.id} html={msg.body_type === 'html' ? msg.body : null} text={msg.body} />
+                  </LetterText>
                 </div>
               </>
             )}
@@ -1875,6 +1900,11 @@ function Reader({
 }
 
 const longDate = (iso: string) => new Date(iso).toLocaleString(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+/** Для узкой шапки: без года, если письмо этого года */
+const shortDate = (iso: string) =>
+  new Date(iso).getFullYear() === new Date().getFullYear()
+    ? new Date(iso).toLocaleString(currentLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : longDate(iso)
 
 /** Кто, кому, когда — шапка письма (у одиночного письма и у каждого блока переписки) */
 function SenderHeader({ item, compact = false, aside }: { item: MailThreadItem | MailMessage; compact?: boolean; aside?: ReactNode }) {
@@ -1883,29 +1913,39 @@ function SenderHeader({ item, compact = false, aside }: { item: MailThreadItem |
   const shown = (item.to.length ? item.to : item.cc).slice(0, 3)
   const sender = useKnownPerson(item.from.address)
   // Имена — с карточкой человека при наведении (в CONMAX — его профиль, иначе адрес и компания по домену)
-  const names = (list: MailAddress[]) =>
+  const names = (list: MailAddress[], className?: string) =>
     list.map((a, i) => (
       <Fragment key={`${a.address}-${i}`}>
         {i > 0 && ', '}
-        <PersonCard person={a}>{who(a)}</PersonCard>
+        <PersonCard person={a} className={className}>{who(a)}</PersonCard>
       </Fragment>
     ))
+  const address = item.from.address && item.from.address !== item.from.name ? item.from.address : null
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       <div className="flex items-start gap-3">
         <UserAvatar name={sender?.full_name || who(item.from)} path={sender?.avatar_path} className={compact ? 'size-9 text-xs' : 'size-10 text-sm'} />
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-baseline gap-x-2">
-            <PersonCard person={item.from} className="font-semibold">
-              {who(item.from)}
-            </PersonCard>
-            {item.from.address && item.from.address !== item.from.name && <span className="break-all text-sm text-muted-foreground">&lt;{item.from.address}&gt;</span>}
-            {aside}
-          </p>
+          {/* письмо узкое (телефон, колонка на компьютере) — имя, адрес и получатели по одной строке, не поместившееся видно по стрелке */}
+          <div className="flex items-baseline gap-2">
+            <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+              <PersonCard person={item.from} className="font-semibold @max-md:max-w-full @max-md:truncate">
+                {who(item.from)}
+              </PersonCard>
+              {address && <span className="break-all text-sm text-muted-foreground @max-md:hidden">&lt;{address}&gt;</span>}
+              {aside}
+            </p>
+            <time dateTime={item.received_at} className="shrink-0 text-right text-xs text-muted-foreground @md:text-sm">
+              <span className="@max-md:hidden">{longDate(item.received_at)}</span>
+              <span className="@md:hidden">{shortDate(item.received_at)}</span>
+            </time>
+          </div>
+          {address && <p className="truncate text-sm text-muted-foreground @md:hidden">{address}</p>}
           {recipients.length > 0 && (
             <div className="flex max-w-full items-center gap-1 text-sm text-muted-foreground">
+              <span className="shrink-0">{tr('Кому:')}</span>
               <span className="min-w-0 truncate">
-                {tr('Кому:')} {names(shown)}
+                {names(shown, 'max-w-full truncate align-bottom')}
                 {recipients.length > shown.length ? ` +${recipients.length - shown.length}` : ''}
               </span>
               <button
@@ -1921,9 +1961,6 @@ function SenderHeader({ item, compact = false, aside }: { item: MailThreadItem |
             </div>
           )}
         </div>
-        <time dateTime={item.received_at} className="shrink-0 pt-0.5 text-right text-xs text-muted-foreground sm:text-sm">
-          {longDate(item.received_at)}
-        </time>
       </div>
       {details && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-md bg-muted/50 p-3 text-sm">
@@ -1967,6 +2004,9 @@ function AttachmentGrid({
   const [busy, setBusy] = useState<string | null>(null)
   const [viewing, setViewing] = useState<number | null>(null)
   const [saving, setSaving] = useState<MailAttachment | null>(null)
+  const assistant = useAssistantAvailable()
+  const pictures = useModel()?.pictures
+  const [read, setRead] = useState<MailAttachment | null>(null)
   async function download(a: MailAttachment) {
     setBusy(a.id)
     try {
@@ -2006,6 +2046,18 @@ function AttachmentGrid({
                   </span>
                 </span>
               </button>
+              {assistant && readableFile(a.name, pictures) && (
+                <button
+                  type="button"
+                  aria-pressed={read?.id === a.id}
+                  onClick={() => setRead((r) => (r?.id === a.id ? null : a))}
+                  aria-label={tr('Кратко: {{subject}}', { subject: a.name })}
+                  title={tr('Кратко: о чём файл')}
+                  className="flex w-9 shrink-0 items-center justify-center text-muted-foreground outline-none hover:text-mail-ink focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:text-mail-ink"
+                >
+                  <Bot className="size-4" aria-hidden />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSaving(a)}
@@ -2029,6 +2081,7 @@ function AttachmentGrid({
           )
         })}
       </ul>
+      {read && <FileBlock key={read.id} letter={messageId} file={read} onClose={() => setRead(null)} />}
       {viewing !== null && (
         <AttachmentViewer messageId={messageId} files={attachments} start={viewing} subject={subject} onComposeWith={onComposeWith} onClose={() => setViewing(null)} />
       )}
@@ -2037,6 +2090,8 @@ function AttachmentGrid({
   )
 }
 
+/** В письме есть то, чего не будет в переводе: картинки, ссылки */
+const isRich = (body: string) => /<(?:img|a)\b|https?:\/\//i.test(body)
 /** Начало текста письма для свёрнутого блока */
 const plainPreview = (html: string) =>
   html
@@ -2056,11 +2111,13 @@ const plainPreview = (html: string) =>
  */
 function ThreadView({
   msg,
+  letterOf,
   folderName,
   focus,
   onCompose,
 }: {
   msg: MailMessage
+  letterOf: (id: string) => { id: string; conversation_id: string | null }
   folderName: (id: string | null | undefined) => string | null
   focus: { id: string; n: number } | null
   onCompose: (mode: ComposeMode, source: MailMessage, files?: File[]) => void
@@ -2127,27 +2184,30 @@ function ThreadView({
                     </IconButton>
                   )}
                 </div>
+                <LetterTools letter={letterOf(t.id)} text={plainPreview(t.body)} />
                 {t.attachments.length > 0 && (
                   <AttachmentGrid messageId={t.id} attachments={t.attachments} subject={msg.subject} onComposeWith={msg.can_send ? (mode, file) => onCompose(mode, msg, [file]) : undefined} />
                 )}
-                {current && whole ? (
-                  <MailBody messageId={msg.id} html={msg.body_type === 'html' ? msg.body : null} text={msg.body} />
-                ) : empty && current ? (
-                  <MailBody messageId={msg.id} html={msg.body_type === 'html' ? msg.body : null} text={msg.body} />
-                ) : empty ? (
-                  <p className="text-sm text-muted-foreground">{tr('В письме нет своего текста.')}</p>
-                ) : (
-                  <MailBody messageId={t.id} html={t.body_type === 'html' ? t.body : null} text={t.body} />
-                )}
-                {current && !empty && (
-                  <button
-                    type="button"
-                    onClick={() => setWhole((v) => !v)}
-                    className="self-start rounded text-xs font-medium text-mail-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {whole ? tr('Показать только это письмо') : tr('Показать письмо целиком, с цитатами')}
-                  </button>
-                )}
+                <LetterText letter={letterOf(t.id)} text={plainPreview(t.body)} rich={isRich(t.body)} className="flex flex-col gap-4">
+                  {current && whole ? (
+                    <MailBody messageId={msg.id} html={msg.body_type === 'html' ? msg.body : null} text={msg.body} />
+                  ) : empty && current ? (
+                    <MailBody messageId={msg.id} html={msg.body_type === 'html' ? msg.body : null} text={msg.body} />
+                  ) : empty ? (
+                    <p className="text-sm text-muted-foreground">{tr('В письме нет своего текста.')}</p>
+                  ) : (
+                    <MailBody messageId={t.id} html={t.body_type === 'html' ? t.body : null} text={t.body} />
+                  )}
+                  {current && !empty && (
+                    <button
+                      type="button"
+                      onClick={() => setWhole((v) => !v)}
+                      className="self-start rounded text-xs font-medium text-mail-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {whole ? tr('Показать только это письмо') : tr('Показать письмо целиком, с цитатами')}
+                    </button>
+                  )}
+                </LetterText>
               </div>
             ) : (
               <button

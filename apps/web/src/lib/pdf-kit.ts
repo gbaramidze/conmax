@@ -85,7 +85,8 @@ export async function loadPhotos(files: { name: string; mime: string; storage_ke
 }
 
 /**
- * Документ с тремя семействами шрифта (Noto Sans: латиница и кириллица, Noto Sans Georgian) в обычном и жирном начертании.
+ * Документ с четырьмя наборами шрифта (Noto Sans: латиница, кириллица, расширенная латиница — в ней знак ₾ и турецкие буквы; Noto Sans Georgian)
+ * в обычном и жирном начертании.
  * Для каждого символа берётся первый шрифт, где он есть; символ, которого нет нигде, пропускается.
  */
 export async function createPdfKit() {
@@ -95,17 +96,19 @@ export async function createPdfKit() {
     import('@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url'),
     import('@fontsource/noto-sans/files/noto-sans-cyrillic-400-normal.woff?url'),
     import('@fontsource/noto-sans-georgian/files/noto-sans-georgian-georgian-400-normal.woff?url'),
+    import('@fontsource/noto-sans/files/noto-sans-latin-ext-400-normal.woff?url'),
     import('@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff?url'),
     import('@fontsource/noto-sans/files/noto-sans-cyrillic-700-normal.woff?url'),
     import('@fontsource/noto-sans-georgian/files/noto-sans-georgian-georgian-700-normal.woff?url'),
+    import('@fontsource/noto-sans/files/noto-sans-latin-ext-700-normal.woff?url'),
   ])
   const fontBytes = await Promise.all(fontUrls.map(async (m) => new Uint8Array(await (await fetch(m.default)).arrayBuffer())))
   const pdf = await PDFDocument.create()
   pdf.registerFontkit(fontkitMod.default)
   const embedded = await Promise.all(fontBytes.map((b) => pdf.embedFont(b, { subset: true })))
   const fonts = {
-    regular: embedded.slice(0, 3).map((font) => ({ font, chars: new Set(font.getCharacterSet()) })),
-    bold: embedded.slice(3).map((font) => ({ font, chars: new Set(font.getCharacterSet()) })),
+    regular: embedded.slice(0, 4).map((font) => ({ font, chars: new Set(font.getCharacterSet()) })),
+    bold: embedded.slice(4).map((font) => ({ font, chars: new Set(font.getCharacterSet()) })),
   }
 
   type Run = { text: string; font: (typeof fonts.regular)[number]['font'] }

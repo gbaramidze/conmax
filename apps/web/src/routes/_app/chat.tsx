@@ -197,7 +197,7 @@ function ChatPage() {
       {/* на телефоне список переписок — обычная прокручиваемая страница между верхней панелью и нижним меню, а открытая переписка занимает весь экран (выход — стрелка «назад»); на компьютере чат занимает всё место правее боковой панели и ниже верхней, без полей */}
       <div ref={boxRef} className={cn(
           // колонка не шире экрана: иначе длинная подпись в шапке раздвигает переписку, и край сообщений с кнопками уходит за экран
-          'grid bg-card max-lg:grid-cols-[minmax(0,1fr)] lg:fixed lg:overflow-hidden lg:left-[var(--sidebar-w,16rem)] lg:right-0 lg:top-14 lg:bottom-0 lg:z-20 lg:grid-cols-[22rem_minmax(0,1fr)]',
+          'grid bg-card max-lg:grid-cols-[minmax(0,1fr)] lg:fixed lg:overflow-hidden lg:left-[var(--sidebar-w,16rem)] lg:right-0 min-[90rem]:right-[var(--assistant-w,0px)] lg:top-14 lg:bottom-0 lg:z-20 lg:grid-cols-[22rem_minmax(0,1fr)]',
           channelParam
             ? 'max-lg:fixed max-lg:inset-x-0 max-lg:overflow-hidden max-lg:top-[var(--vv-top,0px)] max-lg:z-40 max-lg:h-[var(--vv-height,100dvh)] max-lg:pb-[env(safe-area-inset-bottom)] max-lg:pt-[env(safe-area-inset-top)]'
             : 'max-lg:min-h-[calc(100svh-7.5rem-env(safe-area-inset-bottom))] max-lg:content-start',
@@ -824,7 +824,7 @@ function Bubble({
                   // размер относительно обычного текста сообщения (14 px): один эмодзи ×2, несколько ×1,5
                   <p className={cn('py-0.5 leading-tight', bigEmoji === 1 ? 'text-[28px]' : 'text-[21px]')}>{m.body.trim()}</p>
                 ) : (
-                  <p className={cn('whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 text-sm max-lg:rounded-2xl max-lg:py-2 max-lg:text-base max-lg:leading-snug', mine ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                  <p className={cn('whitespace-pre-wrap rounded-lg px-3 py-1.5 text-sm max-lg:rounded-2xl max-lg:py-2 max-lg:text-base max-lg:leading-snug', mine ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
                     {m.body}
                     {timeInside && <span className={cn('float-right ml-2.5 mt-1.5 text-[11px] leading-none tabular-nums lg:hidden', mine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{stamp}</span>}
                   </p>

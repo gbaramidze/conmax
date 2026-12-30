@@ -11,6 +11,7 @@ import { sectionOfPath } from '@/components/app-shell/project-nav'
 import { ProjectCode, ProjectPicker, useGoToProject } from '@/components/app-shell/project-switcher'
 import { SheetHandle } from '@/components/app-shell/sheet-handle'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { AssistantButton } from '@/features/assistant/chat/button'
 import { BadgeCount, NotificationBell } from '@/features/notifications/bell'
 import { projectByCodeQuery } from '@/features/projects/api'
 import { openSearch } from '@/features/search/command-palette'
@@ -68,6 +69,7 @@ export function TopBar() {
         >
           <Search className="size-5" />
         </button>
+        <AssistantButton variant="mobile" />
         <NotificationBell />
       </div>
 

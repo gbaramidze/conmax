@@ -291,6 +291,8 @@ export interface ComposeRequest {
   n: number
   /** Сразу приложить файлы (например, подписанный PDF) */
   files?: File[]
+  /** Черновик ответа, написанный помощником; адресаты и тема — как у обычного ответа */
+  draft?: string
   /** Новое письмо по ссылке mailto: — адресаты, тема и текст */
   prefill?: { to: MailAddress[]; cc: MailAddress[]; bcc: MailAddress[]; subject: string; body: string }
 }
@@ -349,7 +351,7 @@ export function Composer({ request, account, onClose, onSent }: { request: Compo
   // Подпись: к новому письму — всегда, к ответу и пересылке — если включено. Отдельным блоком под текстом, а не внутри
   // редактора: так её оформление (шрифты, таблицы, логотип) не упрощается. Из этого письма её можно убрать.
   const [withSignature, setWithSignature] = useState(!!account.signature && (request.mode === 'new' || account.signature_on_reply))
-  const editor = useMailEditor(textHtml(request.prefill?.body ?? ''), tr('Текст письма…'), tr('Текст письма'), 'min-h-48')
+  const editor = useMailEditor(textHtml(request.draft ?? request.prefill?.body ?? ''), tr('Текст письма…'), tr('Текст письма'), 'min-h-48')
 
   // Есть ли что терять: текст изменился против начального (пустая строка + подпись) или прикреплены файлы
   const baseText = useRef<string | null>(null)

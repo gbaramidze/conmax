@@ -4,6 +4,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Toaster } from '@/components/ui/sonner'
+import { ExternalLinkDialog } from '@/components/external-link-dialog'
 import { AppShellSkeleton } from '@/components/page-skeleton'
 import { AuthProvider, useAuth } from '@/features/auth/auth-provider'
 import { router } from '@/router'
@@ -46,6 +47,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <App />
+        <ExternalLinkDialog />
         <Toaster />
       </AuthProvider>
     </QueryClientProvider>

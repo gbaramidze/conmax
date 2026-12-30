@@ -1,12 +1,9 @@
 // Воркер чтения документов: забирает файлы из очереди (claim_file_texts), достаёт текст и сохраняет (finish_file_text).
 // Форматы: PDF с текстовым слоем, Word (.docx), Excel (.xlsx), TXT/CSV/MD/JSON/XML/HTML. Сканы и DWG пока не читаются.
 // Вызывается из БД (pg_cron → pg_net) с секретом в заголовке x-worker-secret.
-import { Buffer } from 'node:buffer'
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import mammoth from 'npm:mammoth@1.8.0'
-import { extractText, getDocumentProxy } from 'npm:unpdf@0.12.1'
-import * as XLSX from 'npm:xlsx@0.18.5'
 import { inBackground } from '../_shared/background.ts'
+import { extract } from '../_shared/file-text.ts'
 
 const SECRET = Deno.env.get('EMAIL_WORKER_SECRET') ?? 'dev-worker-secret'
 
@@ -16,42 +13,6 @@ interface Job {
   name: string
   mime: string
   size: number
-}
-
-const ext = (name: string) => (/\.([A-Za-z0-9]{1,8})$/.exec(name)?.[1] ?? '').toLowerCase()
-
-/** Текст в UTF-8, а если много «�» — в windows-1251 (старые txt/csv из Excel). */
-function decodeText(bytes: Uint8Array): string {
-  const utf8 = new TextDecoder('utf-8').decode(bytes)
-  const bad = (utf8.match(/�/g) ?? []).length
-  return bad > Math.max(3, utf8.length / 200) ? new TextDecoder('windows-1251').decode(bytes) : utf8
-}
-
-async function extract(bytes: Uint8Array, name: string): Promise<{ method: string; text: string }> {
-  switch (ext(name)) {
-    case 'pdf': {
-      const pdf = await getDocumentProxy(new Uint8Array(bytes))
-      const { text } = await extractText(pdf, { mergePages: true })
-      return { method: 'pdf', text: Array.isArray(text) ? text.join('\n') : text }
-    }
-    case 'docx': {
-      const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) })
-      return { method: 'docx', text: value }
-    }
-    case 'xlsx':
-    case 'xlsm': {
-      const wb = XLSX.read(bytes, { type: 'array' })
-      const parts = wb.SheetNames.map((s) => `${s}\n${XLSX.utils.sheet_to_csv(wb.Sheets[s], { FS: ' | ', blankrows: false })}`)
-      return { method: 'xlsx', text: parts.join('\n\n') }
-    }
-    case 'html':
-    case 'htm': {
-      const html = decodeText(bytes)
-      return { method: 'html', text: html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ') }
-    }
-    default:
-      return { method: 'text', text: decodeText(bytes) }
-  }
 }
 
 Deno.serve(async (req) => {

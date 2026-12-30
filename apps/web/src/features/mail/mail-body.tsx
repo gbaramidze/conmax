@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { ImageOff } from 'lucide-react'
@@ -6,7 +6,7 @@ import { tr } from '@/lib/tr'
 import { mailInlineImagesQuery } from '@/features/mail/api'
 import { Button } from '@/components/ui/button'
 import { openMailto } from '@/features/mail/mailto'
-import { internalPath, openExternal } from '@/lib/open-link'
+import { guardExternalLinks, internalPath, openExternal } from '@/lib/open-link'
 
 /**
  * Тело письма. Чужой HTML опасен, поэтому три защиты: DOMPurify вырезает скрипты, формы и встраиваемое;
@@ -101,8 +101,8 @@ function linkifyDom(root: HTMLElement): void {
 
 /**
  * Клик по ссылке в письме. Ссылка на само приложение (письма уведомлений) открывается здесь же, переходом внутри
- * приложения, а не новым окном; чужая — в браузере (в установленном приложении — не новым окном приложения).
- * Клик с Ctrl/Shift/Cmd или средней кнопкой оставляем браузеру: так человек сам просит новую вкладку.
+ * приложения, а не новым окном; чужая — в браузере, после предупреждения (в установленном приложении — не новым окном приложения).
+ * Клик с Ctrl/Shift/Cmd или средней кнопкой: своя ссылка — дело браузера, про чужую всё равно спросит guardExternalLinks.
  */
 function useMailLinkClick() {
   const router = useRouter()
@@ -127,16 +127,25 @@ function useMailLinkClick() {
   }
 }
 
-/** Простое (не HTML) письмо: текст с кликабельными ссылками */
-function LinkedText({ text }: { text: string }) {
+/** Ссылка из письма вне самого письма: в простом тексте и в переводе. Настоящий адрес виден при наведении */
+export function MailLink({ href, children }: { href: string; children: ReactNode }) {
   const onClick = useMailLinkClick()
+  return (
+    <a href={href} title={href} target="_blank" rel="noopener noreferrer nofollow" onClick={onClick} className="text-mail-ink underline underline-offset-2 [overflow-wrap:anywhere] hover:no-underline">
+      {children}
+    </a>
+  )
+}
+
+/** Простое (не HTML) письмо: текст с кликабельными ссылками */
+export function LinkedText({ text }: { text: string }) {
   return (
     <>
       {splitLinks(text).map((p, i) =>
         p.href ? (
-          <a key={i} href={p.href} target="_blank" rel="noopener noreferrer nofollow" onClick={onClick} className="break-all text-mail-ink underline underline-offset-2 hover:no-underline">
+          <MailLink key={i} href={p.href}>
             {p.text}
-          </a>
+          </MailLink>
         ) : (
           p.text
         ),
@@ -198,6 +207,8 @@ export function MailBody({ messageId, html, text }: { messageId?: string; html: 
     // высота тела письма (body с полями), а не окна iframe — иначе при сужении колонки высота не пересчитывается
     if (!body) return
     const root = body.ownerDocument.documentElement
+    // письмо спрятано (вместо него показан перевод): мерить нечего, прежняя высота ещё пригодится
+    if (!frame.current?.offsetWidth || !root.clientWidth) return
     // широкая таблица (подпись) даёт горизонтальную полосу прокрутки — она отнимает высоту, добавляем её
     const hbar = root.scrollWidth > root.clientWidth ? 18 : 0
     setHeight(Math.max(120, Math.ceil(body.getBoundingClientRect().height) + 4 + hbar))
@@ -209,7 +220,13 @@ export function MailBody({ messageId, html, text }: { messageId?: string; html: 
   useEffect(() => {
     const el = frame.current
     if (!el || !loadedAt) return
-    const ro = new ResizeObserver(() => measure())
+    // Сразу после показа спрятанного письма внутри iframe ещё старая раскладка, поэтому меряем и чуть позже
+    let later: number | undefined
+    const ro = new ResizeObserver(() => {
+      measure()
+      window.clearTimeout(later)
+      later = window.setTimeout(measure, 150)
+    })
     ro.observe(el)
     let n = 0
     const timer = window.setInterval(() => {
@@ -218,6 +235,7 @@ export function MailBody({ messageId, html, text }: { messageId?: string; html: 
     }, 500)
     return () => {
       ro.disconnect()
+      window.clearTimeout(later)
       window.clearInterval(timer)
     }
   }, [loadedAt])
@@ -248,7 +266,9 @@ export function MailBody({ messageId, html, text }: { messageId?: string; html: 
         onLoad={() => {
           // скрипты в iframe запрещены, но документ того же источника: клики по ссылкам ловим отсюда.
           // Новый srcDoc — новый документ, поэтому слушатель вешается при каждой загрузке.
-          frame.current?.contentDocument?.addEventListener('click', onLinkClick)
+          const inside = frame.current?.contentDocument
+          inside?.addEventListener('click', onLinkClick)
+          if (inside) guardExternalLinks(inside)
           measure()
           setLoadedAt(Date.now())
         }}

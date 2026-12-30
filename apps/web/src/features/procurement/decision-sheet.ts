@@ -10,6 +10,7 @@ import { createPdfKit, loadPhotos, rgb, type Rgb } from '@/lib/pdf-kit'
 import { tr, trData } from '@/lib/tr'
 import { inBase, quoteTotal, REQUEST_STATUSES, TIERS, type RequestDetail } from './api'
 
+// Знака «≈» в наших шрифтах нет: пересчёт в другую валюту помечаем «~»
 const A4 = { w: 595.28, h: 841.89 }
 const M = 40
 const INK = rgb(26, 31, 36)
@@ -132,7 +133,7 @@ export async function downloadDecisionSheet(r: RequestDetail, urlOf: (storageKey
   heading(tr('Решение'))
   facts([
     [tr('Поставщик'), r.supplier],
-    [tr('Сумма'), `${money(r.amount, r.currency)}${r.currency !== 'GEL' && r.amount_gel !== null ? ` (≈ ${money(r.amount_gel, 'GEL')})` : ''}`],
+    [tr('Сумма'), `${money(r.amount, r.currency)}${r.currency !== 'GEL' && r.amount_gel !== null ? ` (~ ${money(r.amount_gel, 'GEL')})` : ''}`],
     [tr('Срок поставки'), chosen?.delivery_days == null ? '—' : tr('{{n}} дн.', { n: chosen.delivery_days })],
     [tr('Оплата и условия'), chosen?.terms ?? ''],
     [tr('Уровень согласования'), r.tier ? TIERS[r.tier] : '—'],
@@ -157,7 +158,7 @@ export async function downloadDecisionSheet(r: RequestDetail, urlOf: (storageKey
           strong: q.id === r.quote_id,
           cells: [
             `${q.supplier}${q.id === r.quote_id ? ` — ${tr('выбрано')}` : ''}${q.supplier_status === 'restricted' ? ` (${tr('ограниченный список')})` : ''}`,
-            t === null ? tr('не по всем позициям') : `${money(t, q.currency)}${q.currency !== r.project.currency && base !== null ? `\n≈ ${money(base, r.project.currency)}` : ''}`,
+            t === null ? tr('не по всем позициям') : `${money(t, q.currency)}${q.currency !== r.project.currency && base !== null ? `\n~ ${money(base, r.project.currency)}` : ''}`,
             q.delivery_days === null ? '—' : tr('{{n}} дн.', { n: q.delivery_days }),
             q.terms,
           ],

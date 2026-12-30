@@ -122,6 +122,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"assistant_about": {
+                  Row: {
+                    "about": string,"tenant_id": string,"updated_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "about"?: string,"tenant_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "about"?: string,"tenant_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assistant_about_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assistant_about_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"assistant_log": {
+                  Row: {
+                    "created_at": string,"error": string | null,"finished_at": string | null,"id": string,"status": string,"tenant_id": string,"tools": (string)[],"user_id": string
+                  }
+                  Insert: {
+                    "created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"status"?: string,"tenant_id": string,"tools"?: (string)[],"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"status"?: string,"tenant_id"?: string,"tools"?: (string)[],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assistant_log_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assistant_log_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"attachments": {
                   Row: {
                     "caption": string | null,"comment_id": string | null,"created_at": string,"created_by": string | null,"entity_id": string,"entity_type": string,"file_id": string,"id": string,"project_id": string,"tenant_id": string
@@ -6857,6 +6907,21 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"assistant_about_save":
+{ Args: { "p_about": string }; Returns: undefined
+                           },
+"assistant_begin":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"assistant_finish":
+{ Args: { "p_error"?: string,"p_id": string,"p_status": string,"p_tools": (string)[] }; Returns: undefined
+                           },
+"assistant_me":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"assistant_tool":
+{ Args: { "p_args": Json,"p_tool": string }; Returns: Json
+                           },
 "birthdays":
 { Args: Record<PropertyKey, never>; Returns: {
               "avatar_path": string,"birth_day": number,"birth_month": number,"full_name": string,"job_title": string,"next_date": string,"turns": number,"user_id": string

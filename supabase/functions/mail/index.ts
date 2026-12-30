@@ -1103,7 +1103,8 @@ Deno.serve(async (req) => {
       const conv = String(m.conversationId ?? '')
 
       // Приглашение на встречу: сразу в личный календарь (повторное открытие только обновит запись) — пока грузится переписка
-      const kind = meetingKind(m)
+      // quiet — письмо читает помощник: он ничего не меняет, поэтому и календарь не трогает
+      const kind = body.quiet === true ? null : meetingKind(m)
       const meetingP = kind
         ? (async () => {
             try {

@@ -1,6 +1,7 @@
 import { tr } from '@/lib/tr'
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { forgetAssistant } from '@/features/assistant/chat/store'
 import { dropPushSubscription } from '@/features/chat/push'
 import { supabase } from '@/lib/supabase'
 
@@ -89,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         await dropPushSubscription().catch(() => {}) // пока ещё вошли: иначе подписку не убрать, и сообщения придут следующему на этом телефоне
         await supabase.auth.signOut()
+        forgetAssistant() // разговор с помощником не остаётся следующему в этом браузере
       },
     }
   }, [session, loading, mfa, aalKey])
