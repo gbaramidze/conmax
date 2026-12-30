@@ -518,7 +518,7 @@ function NotesPage() {
             <ClipboardPen className="size-6" />
           </span>
           <p className="text-lg font-semibold">{tr('Заметок пока нет')}</p>
-          <p className="max-w-md text-sm text-muted-foreground">{tr('На площадке нажмите кнопку с камерой, выберите «Заметка с фото», место и кому она адресована. Здесь появятся все заметки со статусами и статистикой.')}</p>
+          <p className="max-w-md text-sm text-muted-foreground">{tr('На площадке нажмите «+» внизу экрана, выберите «Заметка с фото», место и кому она адресована. Здесь появятся все заметки со статусами и статистикой.')}</p>
           {canNote && (
             <Button onClick={() => setNewOpen(true)}>
               <ClipboardPen />

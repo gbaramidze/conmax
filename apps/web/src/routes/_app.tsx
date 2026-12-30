@@ -49,6 +49,8 @@ function AppLayout() {
   // Почта на десктопе — приложение во весь экран под верхней панелью (папки · письма · письмо), без полей
   const app = pathname === '/mail'
   // Документы — окно проводника от края до края, без полей (снизу на телефоне остаётся место под нижнее меню)
+  // Чат на телефоне — список от края до края, между верхней панелью и нижним меню
+  const chat = pathname === '/chat'
   const explorer = /^\/projects\/[^/]+\/documents\/?$/.test(pathname)
 
   // Ctrl + \ — свернуть или развернуть боковую панель
@@ -65,9 +67,9 @@ function AppLayout() {
 
   return (
     <div
-      className={cn('min-h-svh print:!pl-0', sidebarHidden ? 'lg:pl-16' : 'lg:pl-64')}
+      className={cn('min-h-svh print:!pl-0', sidebarHidden ? 'lg:pl-16' : 'lg:pl-[17rem]')}
       // ширина боковой панели — для экранов, прибитых к краю окна (чат)
-      style={{ '--sidebar-w': sidebarHidden ? '4rem' : '16rem' } as React.CSSProperties}
+      style={{ '--sidebar-w': sidebarHidden ? '4rem' : '17rem' } as React.CSSProperties}
     >
       <NavProgress />
       <Sidebar rail={sidebarHidden} />
@@ -80,6 +82,7 @@ function AppLayout() {
           fullBleed || app || explorer ? 'max-w-none' : 'max-w-[80rem]',
           app && 'lg:!p-0',
           explorer && '!px-0 !pt-0 lg:!pb-0',
+          chat && 'max-lg:!max-w-none max-lg:!px-0 max-lg:!pb-[calc(4rem+env(safe-area-inset-bottom))] max-lg:!pt-0',
         )}
       >
         <Outlet />

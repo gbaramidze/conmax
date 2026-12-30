@@ -6335,13 +6335,13 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "avatar_path": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"email": string,"full_name": string,"id": string,"is_external": boolean,"job_title": string | null,"last_login_at": string | null,"locale": string,"organization_id": string | null,"phone": string | null,"settings": NonNullable<Json>,"status": string,"tenant_id": string,"timezone": string,"updated_at": string,"updated_by": string | null,"version": number
+                    "avatar_path": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"email": string,"full_name": string,"id": string,"is_external": boolean,"job_title": string | null,"last_login_at": string | null,"locale": string,"nav_pins": string[] | null,"organization_id": string | null,"phone": string | null,"settings": NonNullable<Json>,"status": string,"tenant_id": string,"timezone": string,"updated_at": string,"updated_by": string | null,"version": number
                   }
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"email": string,"full_name": string,"id": string,"is_external"?: boolean,"job_title"?: string | null,"last_login_at"?: string | null,"locale"?: string,"organization_id"?: string | null,"phone"?: string | null,"settings"?: NonNullable<Json>,"status"?: string,"tenant_id": string,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"email": string,"full_name": string,"id": string,"is_external"?: boolean,"job_title"?: string | null,"last_login_at"?: string | null,"locale"?: string,"nav_pins"?: string[] | null,"organization_id"?: string | null,"phone"?: string | null,"settings"?: NonNullable<Json>,"status"?: string,"tenant_id": string,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Update: {
-                    "avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"email"?: string,"full_name"?: string,"id"?: string,"is_external"?: boolean,"job_title"?: string | null,"last_login_at"?: string | null,"locale"?: string,"organization_id"?: string | null,"phone"?: string | null,"settings"?: NonNullable<Json>,"status"?: string,"tenant_id"?: string,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                    "avatar_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"email"?: string,"full_name"?: string,"id"?: string,"is_external"?: boolean,"job_title"?: string | null,"last_login_at"?: string | null,"locale"?: string,"nav_pins"?: string[] | null,"organization_id"?: string | null,"phone"?: string | null,"settings"?: NonNullable<Json>,"status"?: string,"tenant_id"?: string,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -7850,6 +7850,9 @@ isOneToOne: false
                            },
 "set_my_locale":
 { Args: { "p_locale": string }; Returns: undefined
+                           },
+"set_my_nav_pins":
+{ Args: { "p_pins": string[] }; Returns: undefined
                            },
 "set_progress_method":
 { Args: { "p_activity": string,"p_method": string,"p_qty"?: number,"p_unit"?: string }; Returns: undefined

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Copy, File as FileIcon, Pencil, SmilePlus, Trash2 } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { SheetHandle } from '@/components/app-shell/sheet-handle'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { toast } from 'sonner'
@@ -256,7 +257,8 @@ export function MessageSheet({
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="bottom" className="gap-2 rounded-t-2xl p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <SheetContent side="bottom" showCloseButton={false} className="gap-2 rounded-t-2xl p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-0">
+        <SheetHandle onClose={onClose} />
         <SheetTitle className="sr-only">{tr('Действия с сообщением')}</SheetTitle>
         <SheetDescription className="sr-only">{tr('Реакция, копирование, изменение и удаление сообщения')}</SheetDescription>
         {confirmDelete ? (

@@ -29,9 +29,10 @@ import { EXTERNAL_PROJECT_ROLE_CODES, myPermissionsQuery } from '@/features/proj
  * Заметка с площадки: «Снять» → место → фото → пара слов → кому (сотруднику или подрядчику) → «Отправить».
  * Сохраняется как комментарий к месту (виден в ленте этажа/помещения) и попадает в раздел «Заметки». Задачу из заметки создают позже, в её карточке.
  */
-export function FieldNoteSheet({ projectId, open, onOpenChange }: { projectId: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function FieldNoteSheet({ projectId, code: codeProp, open, onOpenChange }: { projectId: string; /** код проекта, если заметку пишут не со страницы проекта */ code?: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { tenantId } = useAuth()
-  const { code } = useParams({ strict: false }) as { code?: string }
+  const { code: pageCode } = useParams({ strict: false }) as { code?: string }
+  const code = codeProp ?? pageCode
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: permissions } = useSuspenseQuery(myPermissionsQuery(projectId))

@@ -1,11 +1,15 @@
 import { tr } from '@/lib/tr'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { Bell, Building2, FileText, FolderKanban, ListChecks, MapPin, Search, Sun, TextSearch, Users, GanttChart, MapPinned } from 'lucide-react'
+import { Building2, FileText, ListChecks, MapPin, Search, TextSearch } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useGeneralNav, useProjectNav, type NavEntry } from '@/components/app-shell/nav-model'
+import { useNavPins } from '@/components/app-shell/nav-pins'
+import { matchSections } from '@/components/app-shell/nav-search'
+import { byRecent, useRecentProjects } from '@/components/app-shell/recent-projects'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { DocThumb, type ThumbDoc } from '@/features/documents/doc-thumb'
-import { DEFAULT_TASK_SEARCH } from '@/features/tasks/api'
+import { projectsQuery } from '@/features/projects/api'
 import { supabase } from '@/lib/supabase'
 
 const OPEN_EVENT = 'buildos:open-search'
@@ -40,13 +44,6 @@ const KIND_ICON: Record<Hit['kind'], ReactNode> = {
   location: <MapPin className="size-4" aria-hidden />,
 }
 
-interface Shortcut {
-  id: string
-  title: string
-  icon: ReactNode
-  go: () => void
-}
-
 /** Подсветка слов в «ёлочках» во фрагменте найденного текста. */
 function Snippet({ text }: { text: string }) {
   return (
@@ -64,7 +61,7 @@ function Snippet({ text }: { text: string }) {
   )
 }
 
-/** Поиск и переходы по Ctrl+K (⌘K): проекты, задачи, документы (в том числе по тексту), места. */
+/** Поиск и переходы по Ctrl+K (⌘K): разделы меню, проекты, задачи, документы (в том числе по тексту), места. */
 export function CommandPalette() {
   const navigate = useNavigate()
   const { code } = useParams({ strict: false }) as { code?: string }
@@ -113,26 +110,22 @@ export function CommandPalette() {
   })
 
   const close = () => setOpen(false)
-  const shortcuts: Shortcut[] = useMemo(() => {
-    const list: Shortcut[] = [
-      { id: 'today', title: tr('Мой день'), icon: <Sun className="size-4" aria-hidden />, go: () => void navigate({ to: '/today' }) },
-      { id: 'projects', title: tr('Проекты'), icon: <Building2 className="size-4" aria-hidden />, go: () => void navigate({ to: '/projects' }) },
-      { id: 'inbox', title: tr('Уведомления'), icon: <Bell className="size-4" aria-hidden />, go: () => void navigate({ to: '/inbox', search: { tab: 'all' } }) },
-    ]
-    if (code) {
-      list.push(
-        { id: 'tasks', title: tr('Задачи {{code}}', { code }), icon: <ListChecks className="size-4" aria-hidden />, go: () => void navigate({ to: '/projects/$code/tasks', params: { code }, search: DEFAULT_TASK_SEARCH }) },
-        { id: 'docs', title: tr('Документы {{code}}', { code }), icon: <FileText className="size-4" aria-hidden />, go: () => void navigate({ to: '/projects/$code/documents', params: { code }, search: {} }) },
-        { id: 'plans', title: tr('Планы {{code}}', { code }), icon: <MapPinned className="size-4" aria-hidden />, go: () => void navigate({ to: '/projects/$code/plans', params: { code } }) },
-        { id: 'schedule', title: tr('График {{code}}', { code }), icon: <GanttChart className="size-4" aria-hidden />, go: () => void navigate({ to: '/projects/$code/schedule', params: { code } }) },
-        { id: 'meetings', title: tr('Совещания {{code}}', { code }), icon: <Users className="size-4" aria-hidden />, go: () => void navigate({ to: '/projects/$code/meetings', params: { code }, search: {} }) },
-        { id: 'volumes', title: tr('Объёмы {{code}}', { code }), icon: <FolderKanban className="size-4" aria-hidden />, go: () => void navigate({ to: '/projects/$code/volumes', params: { code } }) },
-      )
-    }
-    return list
-  }, [code, navigate])
+  // разделы — того проекта, что открыт, а вне проекта — последнего открытого
+  const recent = useRecentProjects(code)
+  const { data: projects } = useQuery({ ...projectsQuery, enabled: open })
+  const navCode = open ? (code ?? byRecent(projects ?? [], recent)[0]?.code) : undefined
+  const { overview, groups, pinned } = useProjectNav(navCode)
+  const general = useGeneralNav()
+  const { pins } = useNavPins()
+  const entries: NavEntry[] = query.trim()
+    ? matchSections([...(overview ? [overview] : []), ...groups.flatMap((g) => g.items), general.projects, ...general.personal, general.inbox, ...general.company], query).slice(0, 7)
+    : [...(overview ? [overview] : []), ...pinned(pins), general.projects, ...general.personal, general.inbox]
+  const goEntry = (e: NavEntry) => {
+    close()
+    void navigate({ to: e.to, params: e.params, search: e.search } as never)
+  }
 
-  const showShortcuts = debounced.length < 2
+  const showHits = query.trim().length >= 2 && debounced.length >= 2
   // миниатюры найденных документов: одним запросом по их id
   const docIds = useMemo(() => [...new Set(hits.filter((h) => h.kind === 'document' || h.kind === 'document_text').map((h) => h.id))].slice(0, 30), [hits])
   const { data: thumbs } = useQuery({
@@ -146,8 +139,9 @@ export function CommandPalette() {
     },
   })
 
-  const count = showShortcuts ? shortcuts.length : hits.length
-  useEffect(() => setActive(0), [debounced, open])
+  const shownHits = showHits ? hits : []
+  const count = entries.length + shownHits.length
+  useEffect(() => setActive(0), [query, open])
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
@@ -168,10 +162,8 @@ export function CommandPalette() {
   }
 
   const activate = (i: number) => {
-    if (showShortcuts) {
-      close()
-      shortcuts[i]?.go()
-    } else if (hits[i]) goHit(hits[i])
+    if (i < entries.length) goEntry(entries[i])
+    else if (shownHits[i - entries.length]) goHit(shownHits[i - entries.length])
   }
 
   let lastKind: string | null = null
@@ -209,22 +201,24 @@ export function CommandPalette() {
         </div>
 
         <ul id="search-results" ref={listRef} role="listbox" className="max-h-[60svh] overflow-y-auto p-1.5">
-          {showShortcuts &&
-            shortcuts.map((s, i) => (
-              <li key={s.id} role="option" aria-selected={active === i} data-index={i}>
-                <button
-                  type="button"
-                  onClick={() => activate(i)}
-                  onMouseMove={() => setActive(i)}
-                  className={`flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm ${active === i ? 'bg-muted' : ''}`}
-                >
-                  <span className="text-muted-foreground">{s.icon}</span> {s.title}
-                </button>
-              </li>
-            ))}
+          {query.trim() !== '' && entries.length > 0 && <li role="presentation" className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">{tr('Разделы')}</li>}
+          {entries.map((e, i) => (
+            <li key={`${e.params ? 'p' : 'g'}-${e.id}`} role="option" aria-selected={active === i} data-index={i}>
+              <button
+                type="button"
+                onClick={() => activate(i)}
+                onMouseMove={() => setActive(i)}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm ${active === i ? 'bg-muted' : ''}`}
+              >
+                <e.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{e.label}</span>
+                {e.params && <span className="ident shrink-0 text-xs text-muted-foreground">{e.params.code}</span>}
+              </button>
+            </li>
+          ))}
 
-          {!showShortcuts &&
-            hits.map((h, i) => {
+          {shownHits.map((h, n) => {
+              const i = entries.length + n
               const header = h.kind !== lastKind ? KIND_LABEL[h.kind] : null
               lastKind = h.kind
               return (
@@ -252,9 +246,9 @@ export function CommandPalette() {
                   </button>
                 </li>
               )
-            })}
+          })}
 
-          {!showShortcuts && hits.length === 0 && (
+          {showHits && count === 0 && (
             <li className="px-3 py-6 text-center text-sm text-muted-foreground">{isFetching ? tr('Ищем…') : tr('Ничего не найдено. Попробуйте другое слово или часть названия.')}</li>
           )}
         </ul>

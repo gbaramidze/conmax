@@ -196,8 +196,8 @@ function ProjectBody() {
 export function AppShellSkeleton() {
   const rail = useSidebarHidden()
   return (
-    <div className={cn('min-h-svh', rail ? 'lg:pl-16' : 'lg:pl-64')}>
-      <div aria-hidden className={cn('fixed inset-y-0 left-0 hidden border-r border-sidebar-border bg-sidebar lg:block', rail ? 'w-16' : 'w-64')} />
+    <div className={cn('min-h-svh', rail ? 'lg:pl-16' : 'lg:pl-[17rem]')}>
+      <div aria-hidden className={cn('fixed inset-y-0 left-0 hidden border-r border-sidebar-border bg-sidebar lg:block', rail ? 'w-16' : 'w-[17rem]')} />
       <div aria-hidden className="h-14 border-b bg-card shadow-soft max-lg:bg-background/95" />
       <main className="mx-auto w-full max-w-[80rem] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
         <PageSkeleton />

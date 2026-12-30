@@ -3,6 +3,7 @@ import {
   BellRing,
   Box,
   Boxes,
+  BriefcaseBusiness,
   CalendarCheck,
   CalendarDays,
   ClipboardCheck,
@@ -32,11 +33,11 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import type { ModuleKey } from '@/features/projects/modules'
+import { moduleDef, type ModuleKey } from '@/features/projects/modules'
 import { DEFAULT_TASK_SEARCH } from '@/features/tasks/api'
 
 /**
- * Разделы проекта в одном месте: из них строятся боковая панель на компьютере, кнопка «Ещё» в нижнем меню на телефоне
+ * Разделы проекта в одном месте: из них строятся боковая панель на компьютере, «Меню» на телефоне, поиск Ctrl+K
  * и плитки разделов на обзоре. Название — ключ из locales/*\/shell.json. Права и модули проверяются здесь же,
  * чтобы везде показывалось одно и то же.
  *
@@ -57,6 +58,7 @@ export interface NavItem {
 export interface NavGroup {
   id: string
   title: string
+  icon: LucideIcon
   /** модуль, которому принадлежит группа; без него — основа проекта */
   module?: ModuleKey
   items: NavItem[]
@@ -69,6 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'work',
     title: 'groupWork',
+    icon: BriefcaseBusiness,
     items: [
       { id: 'tasks', label: 'tasks', icon: ListChecks, to: '/projects/$code/tasks', search: DEFAULT_TASK_SEARCH },
       { id: 'notes', label: 'notes', icon: NotebookPen, to: '/projects/$code/notes', search: {} },
@@ -80,12 +83,14 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'contracts',
     title: 'moduleContracts',
+    icon: moduleDef('contracts').icon,
     module: 'contracts',
     items: [{ id: 'changes', label: 'changes', icon: FileDiff, to: '/projects/$code/changes', show: any('change.create', 'change.assess', 'change.approve') }],
   },
   {
     id: 'schedule',
     title: 'moduleSchedule',
+    icon: moduleDef('schedule').icon,
     module: 'schedule',
     items: [
       { id: 'schedule', label: 'schedule', icon: GanttChart, to: '/projects/$code/schedule', show: any('schedule.view') },
@@ -97,6 +102,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'budget',
     title: 'moduleBudget',
+    icon: moduleDef('budget').icon,
     module: 'budget',
     items: [
       { id: 'budget', label: 'budget', icon: Wallet, to: '/projects/$code/budget', search: {}, show: any('budget.view') },
@@ -107,6 +113,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'documents',
     title: 'moduleDocuments',
+    icon: moduleDef('documents').icon,
     module: 'documents',
     items: [
       { id: 'documents', label: 'documents', icon: FileText, to: '/projects/$code/documents', search: {} },
@@ -117,6 +124,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'staffing',
     title: 'moduleStaffing',
+    icon: moduleDef('staffing').icon,
     module: 'staffing',
     items: [
       { id: 'contractors', label: 'contractors', icon: HardHat, to: '/projects/$code/contractors', search: {} },
@@ -126,6 +134,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'procurement',
     title: 'moduleProcurement',
+    icon: moduleDef('procurement').icon,
     module: 'procurement',
     items: [
       { id: 'requests', label: 'requests', icon: ShoppingCart, to: '/projects/$code/requests', show: procurementPerms },
@@ -138,6 +147,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'reporting',
     title: 'moduleReporting',
+    icon: moduleDef('reporting').icon,
     module: 'reporting',
     items: [
       { id: 'inspections', label: 'inspections', icon: SearchCheck, to: '/projects/$code/inspections', show: any('inspection.view', 'inspection.conduct') },
@@ -149,6 +159,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: 'structure',
     title: 'groupStructure',
+    icon: Layers,
     items: [
       { id: 'structure', label: 'structure', icon: Layers, to: '/projects/$code/locations' },
       { id: 'model', label: 'model3d', icon: Box, to: '/projects/$code/model', search: {} },

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
-import { ArrowLeft, Building2, Check, MessageSquarePlus, Mic, Network, Paperclip, Pencil, Send, Smile, Trash2, Users, UsersRound, X } from 'lucide-react'
+import { ArrowLeft, Building2, Check, MessageSquarePlus, Mic, Network, Paperclip, Pencil, Search, Send, Smile, Trash2, Users, UsersRound, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -75,6 +75,17 @@ const KIND_HEADINGS: Partial<Record<ChatChannel['kind'], string>> = {
 const timeFmt = () => new Intl.DateTimeFormat(currentLocale(), { hour: '2-digit', minute: '2-digit' })
 const dayFmt = () => new Intl.DateTimeFormat(currentLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
 
+/** Время последнего сообщения в списке: сегодня — часы, вчера — «вчера», на этой неделе — день недели, раньше — дата. */
+function lastTime(iso: string): string {
+  const d = new Date(iso)
+  const now = new Date()
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86_400_000)
+  if (days <= 0) return timeFmt().format(d)
+  if (days === 1) return new Intl.RelativeTimeFormat(currentLocale(), { numeric: 'auto' }).format(-1, 'day')
+  if (days < 7) return new Intl.DateTimeFormat(currentLocale(), { weekday: 'short' }).format(d)
+  return new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? {} : { year: '2-digit' }) }).format(d)
+}
+
 /**
  * На телефоне экранная клавиатура не меняет высоту страницы, а лишь перекрывает её. Чтобы поле ввода оставалось над клавиатурой,
  * высота и сдвиг чата берутся из видимой области (`visualViewport`) через переменные CSS; без неё работает `100dvh`.
@@ -109,6 +120,7 @@ function ChatPage() {
   const { data: peopleRows } = useSuspenseQuery(chatPeopleQuery)
   const online = useOnline()
   const [picking, setPicking] = useState(false)
+  const [query, setQuery] = useState('')
   const boxRef = useRef<HTMLDivElement>(null)
   useVisualViewport(boxRef)
 
@@ -135,8 +147,22 @@ function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channels, people])
 
-  const select = (id: string | undefined) =>
-    void navigate({ to: '/chat', search: id ? { channel: id } : {}, replace: true })
+  // поиск по списку (поле есть на телефоне): название переписки или проект
+  const needle = query.trim().toLowerCase()
+  const shown = needle ? sorted.filter((c) => `${titleOf(c)} ${c.project_code ?? ''} ${c.project_name ?? ''}`.toLowerCase().includes(needle)) : sorted
+
+  // На телефоне переписка — отдельный экран: она добавляется в историю, и системная кнопка «назад» возвращает к списку, а не выкидывает из чата
+  const fromList = useRef(false)
+  const select = (id: string | undefined) => {
+    const push = !!id && !channelParam && !withUser && window.matchMedia('(max-width: 63.99rem)').matches
+    if (id) fromList.current = push
+    void navigate({ to: '/chat', search: id ? { channel: id } : {}, replace: !push })
+  }
+  const backToList = () => {
+    if (fromList.current) router.history.back()
+    else select(undefined)
+    fromList.current = false
+  }
 
   // Ссылка «Написать» со страницы подрядчика: открыть (или создать) личную переписку и перейти в неё
   useEffect(() => {
@@ -168,32 +194,44 @@ function ChatPage() {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* на телефоне чат открыт на весь экран поверх верхней панели и нижней навигации (выход — стрелка «назад»); на компьютере занимает всё место правее боковой панели и ниже верхней, без полей */}
-      <div ref={boxRef} className="grid overflow-hidden bg-card max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--vv-top,0px)] max-lg:h-[var(--vv-height,100dvh)] max-lg:z-40 max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)] lg:fixed lg:left-[var(--sidebar-w,16rem)] lg:right-0 lg:top-14 lg:bottom-0 lg:z-20 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <aside className={cn('flex min-h-0 flex-col border-r', channelParam && 'max-lg:hidden')} aria-label={tr('Каналы чата')}>
-          <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="-ml-2 lg:hidden"
-                aria-label={tr('Назад')}
-                onClick={() => (window.history.length > 1 ? router.history.back() : void navigate({ to: '/today' }))}
-              >
-                <ArrowLeft className="size-5" />
-              </Button>
-              <h2 className="text-sm font-semibold">{tr('Чат')}</h2>
+      {/* на телефоне список переписок — обычная прокручиваемая страница между верхней панелью и нижним меню, а открытая переписка занимает весь экран (выход — стрелка «назад»); на компьютере чат занимает всё место правее боковой панели и ниже верхней, без полей */}
+      <div ref={boxRef} className={cn(
+          // колонка не шире экрана: иначе длинная подпись в шапке раздвигает переписку, и край сообщений с кнопками уходит за экран
+          'grid bg-card max-lg:grid-cols-[minmax(0,1fr)] lg:fixed lg:overflow-hidden lg:left-[var(--sidebar-w,16rem)] lg:right-0 lg:top-14 lg:bottom-0 lg:z-20 lg:grid-cols-[22rem_minmax(0,1fr)]',
+          channelParam
+            ? 'max-lg:fixed max-lg:inset-x-0 max-lg:overflow-hidden max-lg:top-[var(--vv-top,0px)] max-lg:z-40 max-lg:h-[var(--vv-height,100dvh)] max-lg:pb-[env(safe-area-inset-bottom)] max-lg:pt-[env(safe-area-inset-top)]'
+            : 'max-lg:min-h-[calc(100svh-7.5rem-env(safe-area-inset-bottom))] max-lg:content-start',
+        )}
+      >
+        <aside className={cn('flex min-h-0 flex-col lg:border-r', channelParam && 'max-lg:hidden')} aria-label={tr('Каналы чата')}>
+          {/* на телефоне название раздела уже в верхней панели — здесь поиск переписки */}
+          <div className="flex items-center justify-between gap-2 border-b bg-card px-3 py-2 max-lg:sticky max-lg:top-14 max-lg:z-10">
+            <h2 className="text-sm font-semibold max-lg:sr-only">{tr('Чат')}</h2>
+            <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg bg-muted px-3 focus-within:ring-2 focus-within:ring-ring lg:hidden">
+              <Search className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tr('Поиск')}
+                aria-label={tr('Найти переписку')}
+                enterKeyHint="search"
+                className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+              />
+              {query && (
+                <button type="button" onClick={() => setQuery('')} aria-label={tr('Очистить')} className="-mr-2 flex size-9 shrink-0 items-center justify-center rounded text-muted-foreground">
+                  <X className="size-4" aria-hidden />
+                </button>
+              )}
             </div>
             <Button type="button" size="sm" variant="outline" onClick={() => setPicking(true)}>
               <MessageSquarePlus className="size-4" /> {tr('Написать')}
             </Button>
           </div>
           <NotifyPrompt />
-          <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
-            {sorted.map((c, i) => (
+          <ul className="min-h-0 flex-1 divide-y lg:overflow-y-auto">
+            {shown.map((c, i) => (
               <li key={c.id}>
-                {(c.kind === 'direct' || c.kind === 'group' ? sorted[i - 1]?.kind !== c.kind : sorted[i - 1]?.project_id !== c.project_id) && (
+                {(c.kind === 'direct' || c.kind === 'group' ? shown[i - 1]?.kind !== c.kind : shown[i - 1]?.project_id !== c.project_id) && (
                   <h3 className="truncate bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground">
                     {c.kind === 'direct' || c.kind === 'group' ? KIND_HEADINGS[c.kind] : `${c.project_code} · ${c.project_name}`}
                   </h3>
@@ -204,12 +242,14 @@ function ChatPage() {
                   person={c.other_user_id ? people.get(c.other_user_id) : undefined}
                   online={c.other_user_id ? online(c.other_user_id).online : false}
                   active={active?.id === c.id}
+                  opened={!!channelParam}
                   me={me}
                   authorName={c.last_author_id ? people.get(c.last_author_id)?.full_name : undefined}
                   onSelect={() => select(c.id)}
                 />
               </li>
             ))}
+            {sorted.length > 0 && shown.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">{tr('Такой переписки нет. Нажмите «Написать», чтобы начать новую.')}</li>}
             {sorted.length === 0 && <li className="p-4 text-sm text-muted-foreground">{tr('Каналов пока нет. Нажмите «Написать» и выберите человека.')}</li>}
           </ul>
         </aside>
@@ -224,7 +264,7 @@ function ChatPage() {
               me={me}
               online={online}
               scope={active.project_code ? `${active.project_code} · ${active.project_name}` : undefined}
-              onBack={() => select(undefined)}
+              onBack={backToList}
               onGroupGone={() => select(undefined)}
             />
           ) : (
@@ -256,6 +296,7 @@ function ChannelRow({
   person,
   online,
   active,
+  opened,
   me,
   authorName,
   onSelect,
@@ -265,6 +306,8 @@ function ChannelRow({
   person?: ChatPerson
   online: boolean
   active: boolean
+  /** Переписка открыта из списка или по ссылке. Без этого на компьютере рядом показана первая, а на телефоне открытой нет — и подсвечивать нечего */
+  opened: boolean
   me: string
   authorName?: string
   onSelect: () => void
@@ -278,23 +321,30 @@ function ChannelRow({
       type="button"
       onClick={onSelect}
       aria-current={active ? 'true' : undefined}
-      className={cn('flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', active && 'bg-muted')}
+      className={cn('flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:min-h-14 lg:px-3', active && (opened ? 'bg-muted' : 'lg:bg-muted'))}
     >
       <span className="relative shrink-0">
         {channel.kind === 'direct' ? (
           <>
-            <UserAvatar name={title} path={person?.avatar_path} className="size-9 text-sm" />
+            <UserAvatar name={title} path={person?.avatar_path} className="size-12 text-base lg:size-9 lg:text-sm" />
             <OnlineDot online={online} className="absolute -bottom-0.5 -right-0.5" />
           </>
         ) : (
-          <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground lg:size-9 max-lg:[&>svg]:size-5">
             {channel.kind === 'project' ? <Users className="size-4" /> : channel.kind === 'discipline' ? <Network className="size-4" /> : channel.kind === 'group' ? <UsersRound className="size-4" /> : <Building2 className="size-4" />}
           </span>
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-sm', channel.unread > 0 ? 'font-semibold' : 'font-medium')}>{title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{preview}</span>
+        <span className="flex items-baseline gap-2">
+          <span className={cn('min-w-0 flex-1 truncate text-base lg:text-sm', channel.unread > 0 ? 'font-semibold' : 'font-medium')}>{title}</span>
+          {channel.last_message_at && channel.last_body !== null && (
+            <time dateTime={channel.last_message_at} className="shrink-0 text-xs tabular-nums text-muted-foreground lg:hidden">
+              {lastTime(channel.last_message_at)}
+            </time>
+          )}
+        </span>
+        <span className="block truncate text-sm text-muted-foreground lg:text-xs">{preview}</span>
       </span>
       {channel.unread > 0 && (
         <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-signal px-1.5 text-xs font-semibold leading-5 text-signal-foreground">
@@ -509,12 +559,12 @@ function Thread({
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold">{title}</h2>
+          <h2 className="truncate text-base font-semibold lg:text-sm">{title}</h2>
           {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
         </div>
         {channel.kind === 'group' && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => setManaging(true)}>
-            <Users className="size-4" /> {tr('Состав')}
+          <Button type="button" variant="ghost" size="sm" className="max-lg:size-11 max-lg:px-0" title={tr('Состав')} onClick={() => setManaging(true)}>
+            <Users className="size-5 lg:size-4" /> <span className="max-lg:sr-only">{tr('Состав')}</span>
           </Button>
         )}
       </header>
@@ -643,6 +693,7 @@ function Thread({
               }
             }}
             rows={1}
+            enterKeyHint="send"
             maxLength={4000}
             aria-label={tr('Сообщение')}
             placeholder={tr('Сообщение')}
@@ -729,6 +780,9 @@ function Bubble({
   const time = timeFmt().format(new Date(m.created_at))
   const bigEmoji = m.attachments.length === 0 ? emojiOnlyCount(m.body) : 0
   const name = author?.full_name ?? tr('Участник')
+  const stamp = `${m.edited_at && !m.deleted_at ? `${tr('изменено')} · ` : ''}${time}`
+  // на телефоне время у текста стоит внутри сообщения, чтобы не отнимать ширину; у фото, файлов и крупных эмодзи — под ними
+  const timeInside = !m.deleted_at && m.body !== '' && bigEmoji === 0 && m.attachments.length === 0
   return (
     <div
       className={cn('group flex gap-2 [@media(hover:none)]:select-none [@media(hover:none)]:[-webkit-touch-callout:none]', mine && 'flex-row-reverse', first && 'mt-2')}
@@ -749,7 +803,8 @@ function Bubble({
         }
       }}
     >
-      <div className="w-8 shrink-0">
+      {/* место под фото автора: на телефоне — только у чужих сообщений и не в личной переписке */}
+      <div className={cn('w-8 shrink-0', (mine || !showAuthor) && 'max-lg:hidden')}>
         {first && !mine && <UserAvatar name={name} path={author?.avatar_path} className="size-8 text-xs" />}
       </div>
       <div className={cn('flex min-w-0 max-w-[85%] flex-col sm:max-w-[70%]', mine && 'items-end')}>
@@ -759,7 +814,7 @@ function Bubble({
             {author?.job_title ? ` · ${author.job_title}` : ''}
           </span>
         )}
-        <div className={cn('flex items-end gap-1', mine && 'flex-row-reverse')}>
+        <div className={cn('flex items-end gap-1', mine ? 'flex-row-reverse max-lg:flex-col' : 'max-lg:flex-col max-lg:items-start')}>
           {m.deleted_at ? (
             <p className="rounded-lg border border-dashed px-3 py-1.5 text-sm italic text-muted-foreground">{tr('Сообщение удалено')}</p>
           ) : (
@@ -769,7 +824,10 @@ function Bubble({
                   // размер относительно обычного текста сообщения (14 px): один эмодзи ×2, несколько ×1,5
                   <p className={cn('py-0.5 leading-tight', bigEmoji === 1 ? 'text-[28px]' : 'text-[21px]')}>{m.body.trim()}</p>
                 ) : (
-                  <p className={cn('whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 text-sm', mine ? 'bg-primary text-primary-foreground' : 'bg-muted')}>{m.body}</p>
+                  <p className={cn('whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 text-sm max-lg:rounded-2xl max-lg:py-2 max-lg:text-base max-lg:leading-snug', mine ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                    {m.body}
+                    {timeInside && <span className={cn('float-right ml-2.5 mt-1.5 text-[11px] leading-none tabular-nums lg:hidden', mine ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{stamp}</span>}
+                  </p>
                 ))}
               {m.attachments.map((a) =>
                 a.kind === 'image' ? (
@@ -782,10 +840,7 @@ function Bubble({
               )}
             </div>
           )}
-          <span className="shrink-0 pb-0.5 text-[11px] tabular-nums text-muted-foreground">
-            {m.edited_at && !m.deleted_at ? `${tr('изменено')} · ` : ''}
-            {time}
-          </span>
+          <span className={cn('shrink-0 pb-0.5 text-[11px] tabular-nums text-muted-foreground', timeInside && 'max-lg:hidden')}>{stamp}</span>
           {/* на компьютере действия появляются при наведении; на телефоне их заменяет долгое нажатие */}
           {!m.deleted_at && (
             <span className="flex shrink-0 [@media(hover:none)]:hidden [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100">

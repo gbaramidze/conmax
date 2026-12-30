@@ -380,18 +380,6 @@ function TasksPage() {
 
       {templateOpen && <TemplateDialog projectId={p.id} onClose={() => setTemplateOpen(false)} />}
 
-      {/* Телефон: создание — круглая кнопка внизу справа */}
-      {canCreate && (
-        <Button
-          size="icon-lg"
-          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-20 size-14 rounded-full shadow-lg md:hidden"
-          aria-label={tr('Создать задачу')}
-          onClick={() => setCreateOpen(true)}
-        >
-          <Plus className="size-6" />
-        </Button>
-      )}
-
       {createOpen && <NewTaskDialog projectId={p.id} canAssign={canAssign} defaultDiscipline={defaultDiscipline} onClose={() => setCreateOpen(false)} />}
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>

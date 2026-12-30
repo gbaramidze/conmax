@@ -63,7 +63,7 @@ function PersonalPage() {
       {/* на телефоне календарь занимает весь экран: заголовок раздела уже в верхней панели */}
       <div className={tab === 'calendar' ? 'max-md:hidden' : undefined}>
         <h1 className="flex items-center gap-2 text-xl font-semibold">
-          <Lock className="size-5 text-muted-foreground" aria-hidden /> {tr('Личное')}
+          <Lock className="size-5 text-muted-foreground" aria-hidden /> {tr('Моё')}
         </h1>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">{tr('Ваши заметки и события. Их видите только вы: ни руководитель, ни администратор.')}</p>
       </div>

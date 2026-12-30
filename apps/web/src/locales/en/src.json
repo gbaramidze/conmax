@@ -8159,5 +8159,22 @@
  "До {{month}} уже выполнено {{sum}} — в таблицу не входит.": "{{sum}} was done before {{month}} — not included in the table.",
  "Резерва в новом файле нет": "The new file has no contingency",
  "Оставить резерв в бюджете": "Keep the contingency in the budget",
- "Сумма и план по месяцам останутся прежними и прибавятся к бюджету из файла. Если номер занят другим разделом, резерв получит первый свободный.": "The amount and monthly plan stay as they were and are added to the budget from the file. If its number is taken by another section, the contingency gets the next free one."
+ "Сумма и план по месяцам останутся прежними и прибавятся к бюджету из файла. Если номер занят другим разделом, резерв получит первый свободный.": "The amount and monthly plan stay as they were and are added to the budget from the file. If its number is taken by another section, the contingency gets the next free one.",
+ "Выберите, что создать в проекте.": "Choose what to create in the project.",
+ "В этом проекте ваша роль позволяет только просмотр.": "Your role in this project only allows viewing.",
+ "У вас пока нет проектов.": "You have no projects yet.",
+ "Открепить «{{name}}»": "Unpin “{{name}}”",
+ "Закрепить «{{name}}»": "Pin “{{name}}”",
+ "Разделы проекта, страницы компании и личное.": "Project sections, company pages and personal pages.",
+ "Найти раздел": "Find a section",
+ "Такого раздела нет. Проверьте название или найдите документ через поиск вверху экрана.": "No such section. Check the name, or look for a document with the search at the top of the screen.",
+ "Компания и моё": "Company and me",
+ "Нажмите булавку у раздела, и он появится здесь.": "Click the pin next to a section and it will appear here.",
+ "Не удалось сохранить закреплённые разделы.": "Could not save the pinned sections.",
+ "Можно закрепить не больше {{n}} разделов. Открепите ненужный.": "You can pin up to {{n}} sections. Unpin one you do not need.",
+ "Моё": "Mine",
+ "На площадке нажмите «+» внизу экрана, выберите «Заметка с фото», место и кому она адресована. Здесь появятся все заметки со статусами и статистикой.": "On site, tap “+” at the bottom of the screen, choose “Note with a photo”, the place and who it is for. All notes will appear here with their statuses and statistics.",
+ "Выберите проект — откроется тот же раздел.": "Choose a project: the same section will open.",
+ "Найти переписку": "Find a conversation",
+ "Такой переписки нет. Нажмите «Написать», чтобы начать новую.": "No such conversation. Click “Message” to start a new one."
 }

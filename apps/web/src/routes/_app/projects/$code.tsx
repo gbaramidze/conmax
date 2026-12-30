@@ -4,7 +4,6 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { createFileRoute, Link, notFound, Outlet, useRouterState } from '@tanstack/react-router'
-import { FieldNoteFab } from '@/features/locations/field-note-fab'
 import { CoverControls, ProjectCover } from '@/features/projects/cover'
 import { CurrencySwitch, useSyncProjectMoney } from '@/features/projects/currency-switch'
 import { setMoneyDisplayEnabled, useDisplayCurrency } from '@/features/projects/display-currency'
@@ -127,7 +126,6 @@ function ProjectLayout() {
           <Outlet key={shownCurrency} />
         </>
       )}
-      <FieldNoteFab projectId={p.id} />
       {datesOpen && <ProjectDatesDialog projectId={p.id} start={p.planned_start} finish={p.planned_finish} canEdit={canEditCover} onClose={() => setDatesOpen(false)} />}
     </div>
   )
